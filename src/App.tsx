@@ -69,7 +69,7 @@ import {
 import {
   MarketplaceCategoryBar,
   ListingCard,
-  PostAdModal,
+  PostAdPage,
   EnquiryModal,
   ListingDetailPage,
   MyAdsPage,
@@ -77,9 +77,14 @@ import {
   type MarketplaceReviewSummary,
 } from './components/Marketplace';
 import {
+  BROWSE_CATEGORY_GROUP_MAP,
+  BROWSE_MARKETPLACE_CATEGORIES,
+  BROWSE_PRIMARY_CATEGORY_KEYS,
+  SELLABLE_CATEGORIES,
   MARKETPLACE_CATEGORIES,
   INITIAL_MARKETPLACE_FILTERS,
   getCategoryMeta,
+  getSubcategoriesForCategory,
   formatPriceGBP,
   isListingAvailableAtLocation,
   type MarketplaceCategoryKey,
@@ -94,6 +99,7 @@ type CoreView = 'explore' | 'bookings' | 'chats' | 'profile' | 'saved' | 'notifi
 type View =
   | CoreView
   | 'auth'
+  | 'post-ad'
   | 'listing-detail'
   | 'chat-thread'
   | 'location-search'
@@ -1923,6 +1929,89 @@ function LogoutConfirmModal({
   );
 }
 
+function getExploreSubcategoryOptions(
+  category: MarketplaceCategoryKey
+): Array<{ id: string; label: string; categoryKey?: Exclude<MarketplaceCategoryKey, 'All'> }> {
+  if (category === 'All') return [];
+  if (category === 'other') {
+    const groupedSubkeys = new Set<MarketplaceCategoryKey>(
+      Object.values(BROWSE_CATEGORY_GROUP_MAP).flat()
+    );
+    const specialtyCats = SELLABLE_CATEGORIES.filter(
+      (c) =>
+        !BROWSE_PRIMARY_CATEGORY_KEYS.includes(c.key) &&
+        !groupedSubkeys.has(c.key)
+    );
+    const items: Array<{
+      id: string;
+      label: string;
+      categoryKey?: Exclude<MarketplaceCategoryKey, 'All'>;
+    }> = specialtyCats.map((c) => ({
+      id: `cat:${c.key}`,
+      label: c.label,
+      categoryKey: c.key,
+    }));
+    for (const sub of getSubcategoriesForCategory('other')) {
+      items.push({ id: `sub:${sub}`, label: sub });
+    }
+    return items;
+  }
+  const groupedKeys = BROWSE_CATEGORY_GROUP_MAP[category];
+  if (groupedKeys && groupedKeys.length > 0) {
+    const items: Array<{
+      id: string;
+      label: string;
+      categoryKey?: Exclude<MarketplaceCategoryKey, 'All'>;
+    }> = [];
+    const seen = new Set<string>();
+    for (const k of groupedKeys) {
+      if (k === 'All') continue;
+      const meta = getCategoryMeta(k);
+      items.push({ id: `cat:${k}`, label: meta.label, categoryKey: k });
+    }
+    for (const k of groupedKeys) {
+      if (k === 'All') continue;
+      for (const sub of getSubcategoriesForCategory(k)) {
+        if (!seen.has(sub)) {
+          seen.add(sub);
+          items.push({ id: `sub:${sub}`, label: sub });
+        }
+      }
+    }
+    return items;
+  }
+  return getSubcategoriesForCategory(category).map((sub) => ({
+    id: `sub:${sub}`,
+    label: sub,
+  }));
+}
+
+function matchesExploreSubcategory(
+  listing: MarketplaceListing,
+  subcategoryFilter: string
+): boolean {
+  if (!subcategoryFilter || subcategoryFilter === 'All') return true;
+  if (subcategoryFilter.startsWith('cat:')) {
+    return listing.category === subcategoryFilter.slice(4);
+  }
+  const target = subcategoryFilter.startsWith('sub:')
+    ? subcategoryFilter.slice(4)
+    : subcategoryFilter;
+  const subSpec = (listing.specs || []).find((s) => s.label === 'Subcategory')?.value;
+  if (subSpec && subSpec.toLowerCase() === target.toLowerCase()) {
+    return true;
+  }
+  const tokens = target
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3);
+  if (tokens.length === 0) return true;
+  const hay = `${listing.title} ${listing.description} ${(listing.specs || [])
+    .map((s) => `${s.label} ${s.value}`)
+    .join(' ')}`.toLowerCase();
+  return tokens.some((tok) => hay.includes(tok));
+}
+
 function Explore({
   listings = [],
   currentUserId = '',
@@ -1973,8 +2062,29 @@ function Explore({
     ) {
       return false;
     }
-    if (filters.category !== 'All' && listing.category !== filters.category) {
-      return false;
+    if (filters.category !== 'All') {
+      if (filters.category === 'other') {
+        const coveredKeys = new Set<MarketplaceCategoryKey>(
+          BROWSE_PRIMARY_CATEGORY_KEYS.flatMap(
+            (k) => BROWSE_CATEGORY_GROUP_MAP[k] || [k]
+          )
+        );
+        if (coveredKeys.has(listing.category)) {
+          return false;
+        }
+      } else {
+        const groupedKeys = BROWSE_CATEGORY_GROUP_MAP[filters.category];
+        if (groupedKeys) {
+          if (!groupedKeys.includes(listing.category)) {
+            return false;
+          }
+        } else if (listing.category !== filters.category) {
+          return false;
+        }
+      }
+      if (!matchesExploreSubcategory(listing, filters.subcategory || 'All')) {
+        return false;
+      }
     }
     if (filters.condition !== 'All' && listing.condition !== filters.condition) {
       return false;
@@ -2000,7 +2110,10 @@ function Explore({
     visibleListings = [...visibleListings].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
   }
 
-  const activeCategoryMeta = getCategoryMeta(filters.category);
+  const activeCategoryMeta =
+    BROWSE_MARKETPLACE_CATEGORIES.find((c) => c.key === filters.category) ||
+    getCategoryMeta(filters.category);
+  const exploreSubcategoryOptions = getExploreSubcategoryOptions(filters.category);
   const totalCount = visibleListings.length;
 
   return (
@@ -2039,14 +2152,64 @@ function Explore({
               <h2>Browse Categories</h2>
             </div>
             <span className="text-xs text-gray-400 font-medium tabular-nums">
-              {MARKETPLACE_CATEGORIES.length - 1} categories
+              {BROWSE_MARKETPLACE_CATEGORIES.length - 1} categories
             </span>
           </div>
 
           <MarketplaceCategoryBar
             activeCategory={filters.category}
-            onSelectCategory={(key) => updateFilters((prev) => ({ ...prev, category: key }))}
+            onSelectCategory={(key) =>
+              updateFilters((prev) => ({
+                ...prev,
+                category: key,
+                subcategory: 'All',
+              }))
+            }
           />
+
+          {filters.category !== 'All' && exploreSubcategoryOptions.length > 0 && (
+            <div
+              className="explore-subcat-pill-row"
+              role="tablist"
+              aria-label={`${activeCategoryMeta.label} subcategories`}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!filters.subcategory || filters.subcategory === 'All'}
+                className={`booking-toggle-btn post-ad-pill-btn ${
+                  !filters.subcategory || filters.subcategory === 'All' ? 'active' : ''
+                }`}
+                onClick={() =>
+                  updateFilters((prev) => ({ ...prev, subcategory: 'All' }))
+                }
+              >
+                <span>All {activeCategoryMeta.shortLabel}</span>
+              </button>
+              {exploreSubcategoryOptions.map((opt) => {
+                const isActive = filters.subcategory === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`booking-toggle-btn post-ad-pill-btn ${
+                      isActive ? 'active' : ''
+                    }`}
+                    onClick={() =>
+                      updateFilters((prev) => ({
+                        ...prev,
+                        subcategory: isActive ? 'All' : opt.id,
+                      }))
+                    }
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -8333,9 +8496,9 @@ function App() {
   });
   const [locationReturnView, setLocationReturnView] = useState<View>('explore');
   const [listingReturnView, setListingReturnView] = useState<View>('explore');
+  const [postAdReturnView, setPostAdReturnView] = useState<View>('explore');
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
   const [myAdsTab, setMyAdsTab] = useState<'active' | 'past'>('active');
-  const [postAdModalOpen, setPostAdModalOpen] = useState(false);
   const [editingListing, setEditingListing] = useState<MarketplaceListing | null>(null);
   const [enquiryModalListing, setEnquiryModalListing] = useState<MarketplaceListing | null>(null);
   const [lightboxImage, setLightboxImage] = useState<{ url: string; caption?: string } | null>(null);
@@ -9179,12 +9342,16 @@ function App() {
             id: d.id,
             authorName: String(data.authorName || 'Zifily Member'),
             rating: typeof data.rating === 'number' ? data.rating : 5,
+            title: String(
+              data.title ||
+                (typeof data.serviceTag === 'string' && data.serviceTag !== 'Marketplace'
+                  ? data.serviceTag
+                  : 'Seller Review')
+            ),
             body: String(data.body || ''),
             date: String(data.date || 'Recently'),
-            listingTitle:
-              typeof data.serviceTag === 'string' && data.serviceTag !== 'Marketplace'
-                ? data.serviceTag
-                : undefined,
+            ownerReply:
+              typeof data.ownerReply === 'string' ? data.ownerReply : undefined,
           };
         });
         setSelectedSellerReviews(list);
@@ -9567,7 +9734,6 @@ function App() {
         logoutConfirmOpen ||
           exploreFiltersOpen ||
           editingAddressTarget ||
-          postAdModalOpen ||
           enquiryModalListing ||
           shareListingTarget ||
           sellerReviewDraft ||
@@ -9835,7 +10001,6 @@ function App() {
     logoutConfirmOpen,
     exploreFiltersOpen,
     editingAddressTarget,
-    postAdModalOpen,
     enquiryModalListing,
     shareListingTarget,
     sellerReviewDraft,
@@ -9960,7 +10125,6 @@ function App() {
     setRequiresLogin(true);
     setSelectedListing(null);
     setEditingListing(null);
-    setPostAdModalOpen(false);
     setEnquiryModalListing(null);
     setShareListingTarget(null);
     setSellerReviewDraft(null);
@@ -10966,10 +11130,15 @@ function App() {
         setMyAdsTab('active');
       }
       setEditingListing(null);
-      setPostAdModalOpen(false);
+      setView(postAdReturnView);
     } catch (err) {
       console.warn('Could not save listing', err);
-      setNotice('Could not publish ad. Please check photo size and fields.');
+      const rawMsg = err instanceof Error ? err.message : '';
+      const friendlyMsg = rawMsg.toLowerCase().includes('permission')
+        ? 'Could not publish ad: database permissions are not deployed yet for this Firebase project.'
+        : 'Could not publish ad. Please check your photo sizes and fields and try again.';
+      setNotice(friendlyMsg);
+      throw new Error(friendlyMsg);
     }
   };
 
@@ -11296,20 +11465,6 @@ function App() {
 
   const marketplaceModals = (
     <>
-      <PostAdModal
-        isOpen={postAdModalOpen}
-        editingListing={editingListing}
-        defaultCity={activeAddress?.city || userProfile.city || 'London'}
-        defaultLocationLabel={activeAddress?.placeName || activeAddress?.city || userProfile.city || 'London'}
-        defaultLat={activeAddress?.lat}
-        defaultLng={activeAddress?.lng}
-        onClose={() => {
-          setPostAdModalOpen(false);
-          setEditingListing(null);
-        }}
-        onSave={handleSaveListing}
-      />
-
       <EnquiryModal
         listing={enquiryModalListing}
         onClose={() => setEnquiryModalListing(null)}
@@ -11516,8 +11671,29 @@ function App() {
     ) {
       return false;
     }
-    if (exploreFilters.category !== 'All' && listing.category !== exploreFilters.category) {
-      return false;
+    if (exploreFilters.category !== 'All') {
+      if (exploreFilters.category === 'other') {
+        const coveredKeys = new Set<MarketplaceCategoryKey>(
+          BROWSE_PRIMARY_CATEGORY_KEYS.flatMap(
+            (k) => BROWSE_CATEGORY_GROUP_MAP[k] || [k]
+          )
+        );
+        if (coveredKeys.has(listing.category)) {
+          return false;
+        }
+      } else {
+        const groupedKeys = BROWSE_CATEGORY_GROUP_MAP[exploreFilters.category];
+        if (groupedKeys) {
+          if (!groupedKeys.includes(listing.category)) {
+            return false;
+          }
+        } else if (listing.category !== exploreFilters.category) {
+          return false;
+        }
+      }
+      if (!matchesExploreSubcategory(listing, exploreFilters.subcategory || 'All')) {
+        return false;
+      }
     }
     if (exploreFilters.condition !== 'All' && listing.condition !== exploreFilters.condition) {
       return false;
@@ -11571,6 +11747,30 @@ function App() {
     );
   }
 
+  if (view === 'post-ad') {
+    return (
+      <>
+        <PostAdPage
+          editingListing={editingListing}
+          defaultCity={activeAddress?.city || userProfile.city || 'London'}
+          defaultLocationLabel={
+            activeAddress?.placeName || activeAddress?.city || userProfile.city || 'London'
+          }
+          defaultLat={activeAddress?.lat}
+          defaultLng={activeAddress?.lng}
+          onBack={() => {
+            setEditingListing(null);
+            setView(postAdReturnView);
+          }}
+          onSave={handleSaveListing}
+        />
+        {marketplaceModals}
+        {safetyModals}
+        {toastBanner}
+      </>
+    );
+  }
+
   if (view === 'listing-detail' && selectedListing) {
     return (
       <>
@@ -11605,7 +11805,8 @@ function App() {
           }}
           onEditListing={(l) => {
             setEditingListing(l);
-            setPostAdModalOpen(true);
+            setPostAdReturnView('listing-detail');
+            setView('post-ad');
           }}
           onUpdateStatus={handleUpdateListingStatus}
           onDeleteListing={handleDeleteListing}
@@ -11719,14 +11920,31 @@ function App() {
     }
   }
 
-  const openPostAdModal = () => {
+  const openPostAdPage = (from?: View) => {
     if (!verifiedUid) {
       setNotice('Please sign in to post an ad.');
       setView('auth');
       return;
     }
+    const targetReturn =
+      from ||
+      (view === 'explore' || view === 'bookings' || view === 'saved' ? view : 'explore');
     setEditingListing(null);
-    setPostAdModalOpen(true);
+    setPostAdReturnView(targetReturn);
+    setView('post-ad');
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  };
+
+  const openEditAdPage = (listing: MarketplaceListing, from: View) => {
+    if (!verifiedUid) {
+      setNotice('Please sign in to edit your ad.');
+      setView('auth');
+      return;
+    }
+    setEditingListing(listing);
+    setPostAdReturnView(from);
+    setView('post-ad');
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   };
 
   const openEnquiryForListing = (listing: MarketplaceListing) => {
@@ -11765,11 +11983,8 @@ function App() {
       onToggleFavorite={handleToggleFavorite}
       onOpenListing={(l) => openListingDetail(l, 'explore')}
       onEnquire={openEnquiryForListing}
-      onManageAd={(l) => {
-        setEditingListing(l);
-        setPostAdModalOpen(true);
-      }}
-      onPostAd={openPostAdModal}
+      onManageAd={(l) => openEditAdPage(l, 'explore')}
+      onPostAd={() => openPostAdPage('explore')}
       activeAddress={activeAddress}
       onOpenLocation={() => openLocationSearch('explore')}
     />
@@ -11782,10 +11997,7 @@ function App() {
       onToggleSave={handleToggleFavorite}
       onOpenListing={(l) => openListingDetail(l, 'saved')}
       onEnquire={openEnquiryForListing}
-      onManageAd={(l) => {
-        setEditingListing(l);
-        setPostAdModalOpen(true);
-      }}
+      onManageAd={(l) => openEditAdPage(l, 'saved')}
       onBack={
         savedReturnView
           ? () => {
@@ -11819,12 +12031,9 @@ function App() {
       activeTab={myAdsTab}
       isAuthenticated={Boolean(verifiedUid)}
       onOpenAuth={() => setView('auth')}
-      onPostAd={openPostAdModal}
+      onPostAd={() => openPostAdPage('bookings')}
       onOpenListing={(l) => openListingDetail(l, 'bookings')}
-      onEditListing={(l) => {
-        setEditingListing(l);
-        setPostAdModalOpen(true);
-      }}
+      onEditListing={(l) => openEditAdPage(l, 'bookings')}
       onUpdateStatus={handleUpdateListingStatus}
       onDeleteListing={handleDeleteListing}
       onExplore={() => setView('explore')}
@@ -11911,11 +12120,8 @@ function App() {
       onToggleFavorite={handleToggleFavorite}
       onOpenListing={(l) => openListingDetail(l, 'explore')}
       onEnquire={openEnquiryForListing}
-      onManageAd={(l) => {
-        setEditingListing(l);
-        setPostAdModalOpen(true);
-      }}
-      onPostAd={openPostAdModal}
+      onManageAd={(l) => openEditAdPage(l, 'explore')}
+      onPostAd={() => openPostAdPage('explore')}
       activeAddress={activeAddress}
       onOpenLocation={() => openLocationSearch('explore')}
     />
@@ -12001,7 +12207,7 @@ function App() {
         view={coreView}
         setView={setView}
         onAuth={() => setView('auth')}
-        onPostAd={openPostAdModal}
+        onPostAd={() => openPostAdPage()}
         isLoggedIn={!isAuthRequired}
         userProfile={userProfile}
         savedCount={savedListings.length}
@@ -12095,7 +12301,6 @@ function App() {
           chromeHidden={
             exploreFiltersOpen ||
             accountSwitcherOpen ||
-            postAdModalOpen ||
             Boolean(enquiryModalListing)
           }
         />

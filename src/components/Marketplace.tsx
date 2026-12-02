@@ -19,6 +19,7 @@ import {
   MoreVertical,
   PackageCheck,
   Plus,
+  RotateCw,
   Send,
   Share2,
   ShieldCheck,
@@ -29,9 +30,13 @@ import {
   Trash2,
   Upload,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { uploadMediaAsset } from '../firebase';
 import {
+  BROWSE_CATEGORY_GROUP_MAP,
+  BROWSE_MARKETPLACE_CATEGORIES,
+  BROWSE_PRIMARY_CATEGORY_KEYS,
   INITIAL_MARKETPLACE_FILTERS,
   LISTING_CONDITIONS,
   MARKETPLACE_CATEGORIES,
@@ -40,6 +45,7 @@ import {
   formatPriceGBP,
   getCategoryMeta,
   getListingLocationLabel,
+  getSubcategoriesForCategory,
   type ListingCondition,
   type ListingCoverageMode,
   type ListingStatus,
@@ -78,35 +84,71 @@ export function MarketplaceCategoryBar({
   activeCategory: MarketplaceCategoryKey;
   onSelectCategory: (category: MarketplaceCategoryKey) => void;
 }) {
-  return (
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isMobile, setIsMobile] = useState<boolean>(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => setIsMobile(el.clientWidth > 0 && el.clientWidth <= 600);
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  const items = BROWSE_MARKETPLACE_CATEGORIES;
+  const rows = [items.slice(0, 5), items.slice(5)];
+
+  const renderRow = (rowItems: typeof items, rowIndex: number) => (
     <div
-      className="marketplace-categories-bar"
-      role="tablist"
-      aria-label="Marketplace categories"
+      key={rowIndex}
+      className="booking-toggle-bar marketplace-cat-toggle-row"
     >
-      {MARKETPLACE_CATEGORIES.map((cat) => {
+      {rowItems.map((cat) => {
         const Icon = cat.icon;
-        const isActive = activeCategory === cat.key;
+        const isSelected = activeCategory === cat.key;
         return (
           <button
             key={cat.key}
             type="button"
             role="tab"
-            aria-selected={isActive}
-            className={`marketplace-cat-chip ${isActive ? 'active' : ''}`}
-            onClick={() => onSelectCategory(cat.key)}
+            aria-selected={isSelected}
+            className={`booking-toggle-btn ${isSelected ? 'active' : ''}`}
+            onClick={() =>
+              onSelectCategory(isSelected && cat.key !== 'All' ? 'All' : cat.key)
+            }
             title={cat.label}
+            aria-label={cat.label}
           >
-            <span
-              className="marketplace-cat-icon"
-              style={!isActive ? { color: cat.accentColor } : undefined}
-            >
-              <Icon size={16} strokeWidth={2} />
-            </span>
-            <span className="marketplace-cat-label">{cat.label}</span>
+            <Icon
+              size={isMobile ? (isSelected ? 16 : 19) : 22}
+              className={isSelected ? 'text-[#111111]' : 'text-gray-400'}
+            />
+            {isSelected && (
+              <span className="booking-toggle-label-active">
+                <span className="hidden sm:inline">{cat.label}</span>
+                <span className="sm:hidden">{cat.shortLabel}</span>
+              </span>
+            )}
           </button>
         );
       })}
+    </div>
+  );
+
+  return (
+    <div
+      ref={containerRef}
+      className="categories-two-rows marketplace-cat-toggle-rows"
+      role="tablist"
+      aria-label="Marketplace categories"
+    >
+      {rows.map((rowItems, idx) => renderRow(rowItems, idx))}
     </div>
   );
 }
@@ -274,23 +316,362 @@ export function ListingCard({
   );
 }
 
-export function PostAdModal({
-  isOpen,
+const POST_AD_BROWSE_CATEGORIES = BROWSE_MARKETPLACE_CATEGORIES.filter(
+  (c): c is (typeof BROWSE_MARKETPLACE_CATEGORIES)[number] & {
+    key: Exclude<MarketplaceCategoryKey, 'All'>;
+  } => c.key !== 'All'
+);
+
+const POST_AD_GROUPED_SUBKEYS = new Set<MarketplaceCategoryKey>(
+  Object.values(BROWSE_CATEGORY_GROUP_MAP).flat()
+);
+
+const POST_AD_OTHER_SPECIALTIES = SELLABLE_CATEGORIES.filter(
+  (c) =>
+    !BROWSE_PRIMARY_CATEGORY_KEYS.includes(c.key) &&
+    !POST_AD_GROUPED_SUBKEYS.has(c.key)
+);
+
+function mapCategoryToPostAdGroup(
+  cat: Exclude<MarketplaceCategoryKey, 'All'>
+): Exclude<MarketplaceCategoryKey, 'All'> {
+  if (cat === 'electronics' || cat === 'gaming') return 'electronics';
+  if (cat === 'automobiles' || cat === 'bikes') return 'automobiles';
+  if (cat === 'furniture' || cat === 'appliances') return 'furniture';
+  if (cat === 'jobs' || cat === 'services') return 'services';
+  if (BROWSE_PRIMARY_CATEGORY_KEYS.includes(cat)) return cat;
+  return 'other';
+}
+
+type CropAspectPreset = {
+  id: '4:3' | '1:1' | '16:9' | '3:4';
+  label: string;
+  ratio: number;
+};
+
+const CROP_ASPECT_PRESETS: CropAspectPreset[] = [
+  { id: '4:3', label: '4:3 Card', ratio: 4 / 3 },
+  { id: '1:1', label: '1:1 Square', ratio: 1 },
+  { id: '16:9', label: '16:9 Wide', ratio: 16 / 9 },
+  { id: '3:4', label: '3:4 Tall', ratio: 3 / 4 },
+];
+
+function getCropFrameDimensions(ratio: number, isMobile: boolean) {
+  const maxW = isMobile ? 280 : 340;
+  const maxH = isMobile ? 230 : 270;
+  let w = maxW;
+  let h = w / ratio;
+  if (h > maxH) {
+    h = maxH;
+    w = h * ratio;
+  }
+  return {
+    frameW: Math.round(w),
+    frameH: Math.round(h),
+  };
+}
+
+function ImageCropModal({
+  file,
+  queueIndex,
+  queueTotal,
+  busy,
+  isMobile,
+  onCancel,
+  onConfirm,
+}: {
+  file: File | null;
+  queueIndex: number;
+  queueTotal: number;
+  busy: boolean;
+  isMobile: boolean;
+  onCancel: () => void;
+  onConfirm: (croppedFile: File) => Promise<void> | void;
+}) {
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [aspectPreset, setAspectPreset] = useState<CropAspectPreset>(CROP_ASPECT_PRESETS[0]);
+  const [zoom, setZoom] = useState<number>(1);
+  const [rotation, setRotation] = useState<number>(0);
+  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [imgElement, setImgElement] = useState<HTMLImageElement | null>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  }>({ active: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+
+  useEffect(() => {
+    if (!file) {
+      setImageUrl('');
+      setNaturalSize({ w: 0, h: 0 });
+      setImgElement(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setImageUrl(url);
+    setAspectPreset(CROP_ASPECT_PRESETS[0]);
+    setZoom(1);
+    setRotation(0);
+    setOffset({ x: 0, y: 0 });
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  if (!file || !imageUrl) return null;
+
+  const { frameW, frameH } = getCropFrameDimensions(aspectPreset.ratio, isMobile);
+  const isRotatedOdd = rotation % 180 !== 0;
+  const rotW = isRotatedOdd ? naturalSize.h : naturalSize.w;
+  const rotH = isRotatedOdd ? naturalSize.w : naturalSize.h;
+  const baseScale =
+    rotW > 0 && rotH > 0 ? Math.max(frameW / rotW, frameH / rotH) : 1;
+  const effectiveScale = baseScale * zoom;
+
+  const clampOffset = (nextX: number, nextY: number, scaleVal: number) => {
+    if (rotW <= 0 || rotH <= 0) return { x: 0, y: 0 };
+    const maxX = Math.max(0, (rotW * scaleVal - frameW) / 2);
+    const maxY = Math.max(0, (rotH * scaleVal - frameH) / 2);
+    return {
+      x: Math.min(maxX, Math.max(-maxX, nextX)),
+      y: Math.min(maxY, Math.max(-maxY, nextY)),
+    };
+  };
+
+  const clampedOffset = clampOffset(offset.x, offset.y, effectiveScale);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (busy) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: clampedOffset.x,
+      originY: clampedOffset.y,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    setOffset(clampOffset(dragRef.current.originX + dx, dragRef.current.originY + dy, effectiveScale));
+  };
+
+  const handlePointerUp = () => {
+    dragRef.current.active = false;
+  };
+
+  const handleConfirmCrop = async () => {
+    if (!imgElement || naturalSize.w <= 0 || naturalSize.h <= 0 || busy) return;
+    const maxOutEdge = 1080;
+    const outW =
+      aspectPreset.ratio >= 1
+        ? Math.min(maxOutEdge, Math.round(frameW * 3))
+        : Math.round(Math.min(maxOutEdge, Math.round(frameH * 3)) * aspectPreset.ratio);
+    const outH = Math.max(1, Math.round(outW / aspectPreset.ratio));
+    const outputFactor = outW / frameW;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.save();
+    ctx.translate(
+      outW / 2 + clampedOffset.x * outputFactor,
+      outH / 2 + clampedOffset.y * outputFactor
+    );
+    ctx.rotate((rotation * Math.PI) / 180);
+    const drawScale = effectiveScale * outputFactor;
+    ctx.drawImage(
+      imgElement,
+      (-naturalSize.w * drawScale) / 2,
+      (-naturalSize.h * drawScale) / 2,
+      naturalSize.w * drawScale,
+      naturalSize.h * drawScale
+    );
+    ctx.restore();
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.88);
+    });
+    if (!blob) return;
+    const cleanName = file.name.replace(/\.[^/.]+$/, '') || 'photo';
+    const croppedFile = new File([blob], `${cleanName}_cropped.jpg`, {
+      type: 'image/jpeg',
+    });
+    await onConfirm(croppedFile);
+  };
+
+  return (
+    <div
+      className="marketplace-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Crop listing photo"
+    >
+      <div
+        className="marketplace-modal-sheet crop-modal-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="crop-modal-header">
+          <div>
+            <h3>
+              Crop Photo{' '}
+              {queueTotal > 1 ? (
+                <span className="crop-modal-counter tabular-nums">
+                  ({queueIndex + 1} of {queueTotal})
+                </span>
+              ) : null}
+            </h3>
+            <p className="crop-modal-sub">Drag to reposition, zoom or rotate before adding.</p>
+          </div>
+          <button
+            type="button"
+            className="sheet-close-btn"
+            onClick={onCancel}
+            disabled={busy}
+            aria-label="Skip photo"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="crop-stage-outer">
+          <div
+            className="crop-frame"
+            style={{ width: frameW, height: frameH }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          >
+            <img
+              src={imageUrl}
+              alt="Crop preview"
+              draggable={false}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                setImgElement(el);
+                setNaturalSize({
+                  w: el.naturalWidth || 800,
+                  h: el.naturalHeight || 600,
+                });
+                setOffset({ x: 0, y: 0 });
+              }}
+              style={{
+                width: naturalSize.w || undefined,
+                height: naturalSize.h || undefined,
+                maxWidth: 'none',
+                maxHeight: 'none',
+                transform: `translate(-50%, -50%) translate(${clampedOffset.x}px, ${clampedOffset.y}px) rotate(${rotation}deg) scale(${effectiveScale})`,
+              }}
+            />
+            <div className="crop-grid-overlay" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="crop-controls">
+          <div className="crop-aspect-row">
+            {CROP_ASPECT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`booking-toggle-btn post-ad-pill-btn ${
+                  aspectPreset.id === preset.id ? 'active' : ''
+                }`}
+                onClick={() => {
+                  setAspectPreset(preset);
+                  setOffset({ x: 0, y: 0 });
+                }}
+              >
+                <span>{preset.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="crop-slider-row">
+            <ZoomIn size={15} className="text-gray-400" />
+            <input
+              type="range"
+              min={1}
+              max={3}
+              step={0.05}
+              value={zoom}
+              onChange={(e) => {
+                const nextZoom = Number(e.target.value);
+                setZoom(nextZoom);
+                setOffset((prev) => clampOffset(prev.x, prev.y, baseScale * nextZoom));
+              }}
+              aria-label="Zoom image"
+            />
+            <span className="crop-zoom-val tabular-nums">{zoom.toFixed(1)}×</span>
+            <button
+              type="button"
+              className="secondary-button crop-rotate-btn"
+              onClick={() => {
+                setRotation((prev) => (prev + 90) % 360);
+                setOffset({ x: 0, y: 0 });
+              }}
+              title="Rotate 90°"
+            >
+              <RotateCw size={14} />
+              <span>Rotate</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="crop-modal-footer">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            {queueTotal > 1 ? 'Skip Photo' : 'Cancel'}
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={() => void handleConfirmCrop()}
+            disabled={busy || naturalSize.w <= 0}
+          >
+            {busy ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Check size={15} />
+            )}
+            <span>{busy ? 'Adding...' : 'Crop & Add'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PostAdPage({
   editingListing = null,
   defaultCity = 'London',
   defaultLocationLabel = '',
   defaultLat = 51.5009,
   defaultLng = -0.1927,
-  onClose,
+  onBack,
   onSave,
 }: {
-  isOpen: boolean;
   editingListing?: MarketplaceListing | null;
   defaultCity?: string;
   defaultLocationLabel?: string;
   defaultLat?: number;
   defaultLng?: number;
-  onClose: () => void;
+  onBack: () => void;
   onSave: (payload: {
     id?: string;
     title: string;
@@ -309,9 +690,16 @@ export function PostAdModal({
     radiusKm: number;
   }) => Promise<void> | void;
 }) {
+  const initialCategory: Exclude<MarketplaceCategoryKey, 'All'> =
+    editingListing?.category || 'electronics';
   const [category, setCategory] = useState<Exclude<MarketplaceCategoryKey, 'All'>>(
-    editingListing?.category || 'electronics'
+    initialCategory
   );
+  const [subcategory, setSubcategory] = useState<string>(() => {
+    const savedSub = editingListing?.specs?.find((s) => s.label === 'Subcategory')?.value;
+    if (savedSub) return savedSub;
+    return getSubcategoriesForCategory(initialCategory)[0] || '';
+  });
   const [title, setTitle] = useState(editingListing?.title || '');
   const [condition, setCondition] = useState<ListingCondition>(
     editingListing?.condition || 'Like New'
@@ -330,16 +718,36 @@ export function PostAdModal({
   const [radiusKm, setRadiusKm] = useState<number>(editingListing?.radiusKm || 25);
   const [description, setDescription] = useState(editingListing?.description || '');
   const [images, setImages] = useState<string[]>(editingListing?.images || []);
+  const [cropQueue, setCropQueue] = useState<File[]>([]);
+  const [cropTotalCount, setCropTotalCount] = useState<number>(0);
   const [specValues, setSpecValues] = useState<string[]>(['', '', '']);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+  const catContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    const el = catContainerRef.current;
+    if (!el) return;
+    const update = () => setIsMobile(el.clientWidth > 0 && el.clientWidth <= 600);
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  useEffect(() => {
     if (editingListing) {
       setCategory(editingListing.category);
+      const savedSub = editingListing.specs?.find((s) => s.label === 'Subcategory')?.value;
+      const availableSubs = getSubcategoriesForCategory(editingListing.category);
+      setSubcategory(savedSub || availableSubs[0] || '');
       setTitle(editingListing.title);
       setCondition(editingListing.condition);
       setPriceInput(String(editingListing.priceGBP));
@@ -351,14 +759,19 @@ export function PostAdModal({
       setDescription(editingListing.description);
       setImages(editingListing.images || []);
       const catMeta = getCategoryMeta(editingListing.category);
+      const nonSubSpecs = (editingListing.specs || []).filter(
+        (s) => s.label !== 'Subcategory'
+      );
       setSpecValues(
         catMeta.specLabels.slice(0, 3).map((lbl, idx) => {
-          const matched = editingListing.specs.find((s) => s.label === lbl) || editingListing.specs[idx];
+          const matched =
+            nonSubSpecs.find((s) => s.label === lbl) || nonSubSpecs[idx];
           return matched?.value || '';
         })
       );
     } else {
       setCategory('electronics');
+      setSubcategory(getSubcategoriesForCategory('electronics')[0] || '');
       setTitle('');
       setCondition('Like New');
       setPriceInput('');
@@ -371,15 +784,40 @@ export function PostAdModal({
       setImages([]);
       setSpecValues(['', '', '']);
     }
+    setCropQueue([]);
+    setCropTotalCount(0);
     setErrorMsg(null);
-  }, [isOpen, editingListing, defaultCity, defaultLocationLabel]);
+  }, [editingListing, defaultCity, defaultLocationLabel]);
 
-  if (!isOpen) return null;
+  const subcategoriesForActive = getSubcategoriesForCategory(category);
+
+  const selectCategory = (nextCat: Exclude<MarketplaceCategoryKey, 'All'>) => {
+    setCategory(nextCat);
+    const subs = getSubcategoriesForCategory(nextCat);
+    setSubcategory((prev) => (prev && subs.includes(prev) ? prev : subs[0] || ''));
+  };
 
   const activeCatMeta = getCategoryMeta(category);
+  const ActiveCatIcon = activeCatMeta.icon;
+  const activeBrowseGroupKey = mapCategoryToPostAdGroup(category);
+  const activeBrowseGroupIndex = POST_AD_BROWSE_CATEGORIES.findIndex(
+    (c) => c.key === activeBrowseGroupKey
+  );
+  const activeBrowseGroupMeta =
+    POST_AD_BROWSE_CATEGORIES[activeBrowseGroupIndex] || POST_AD_BROWSE_CATEGORIES[0];
 
-  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+  // Keep 5 categories in first row and remaining in second row
+  const catRows = [
+    POST_AD_BROWSE_CATEGORIES.slice(0, 5),
+    POST_AD_BROWSE_CATEGORIES.slice(5),
+  ];
+
+  const groupedSubKeys = BROWSE_CATEGORY_GROUP_MAP[activeBrowseGroupKey];
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((f) =>
+      f.type.startsWith('image/')
+    );
     e.target.value = '';
     if (files.length === 0) return;
     const remainingSlots = Math.max(0, 6 - images.length);
@@ -388,16 +826,29 @@ export function PostAdModal({
       return;
     }
     setErrorMsg(null);
+    const queued = files.slice(0, remainingSlots);
+    setCropQueue(queued);
+    setCropTotalCount(queued.length);
+  };
+
+  const advanceCropQueue = () => {
+    setCropQueue((prev) => {
+      const next = prev.slice(1);
+      if (next.length === 0) setCropTotalCount(0);
+      return next;
+    });
+  };
+
+  const handleCroppedConfirm = async (croppedFile: File) => {
     setUploadingImage(true);
+    setErrorMsg(null);
     try {
-      const addedUrls: string[] = [];
-      for (const file of files.slice(0, remainingSlots)) {
-        const res = await uploadMediaAsset(file, 'listings');
-        addedUrls.push(res.url);
-      }
-      setImages((prev) => [...prev, ...addedUrls].slice(0, 6));
+      const res = await uploadMediaAsset(croppedFile, 'listings');
+      setImages((prev) => [...prev, res.url].slice(0, 6));
+      advanceCropQueue();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not process image.');
+      setErrorMsg(err instanceof Error ? err.message : 'Could not process cropped photo.');
+      advanceCropQueue();
     } finally {
       setUploadingImage(false);
     }
@@ -414,24 +865,34 @@ export function PostAdModal({
 
     if (trimmedTitle.length < 3) {
       setErrorMsg('Please add a clear listing title (at least 3 characters).');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
       setErrorMsg('Please enter a valid price in GBP (£).');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (trimmedDesc.length < 10) {
       setErrorMsg('Please write a short description (at least 10 characters).');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    const cleanSpecs = activeCatMeta.specLabels
+    const detailSpecs = activeCatMeta.specLabels
       .slice(0, 3)
       .map((label, idx) => ({
         label,
         value: (specValues[idx] || '').trim(),
       }))
       .filter((s) => s.value.length > 0);
+
+    const cleanSpecs = [
+      ...(subcategory.trim()
+        ? [{ label: 'Subcategory', value: subcategory.trim() }]
+        : []),
+      ...detailSpecs,
+    ].slice(0, 10);
 
     setSubmitting(true);
     try {
@@ -452,119 +913,276 @@ export function PostAdModal({
         coverageMode,
         radiusKm,
       });
-      onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not publish listing.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="marketplace-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={editingListing ? 'Edit Ad' : 'Post an Ad'}
-      onClick={onClose}
-    >
-      <div className="marketplace-modal-sheet post-ad-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="marketplace-modal-header">
-          <div>
-            <p className="eyebrow">MARKETPLACE LISTING</p>
-            <h2>{editingListing ? 'Edit your ad' : 'Sell an item or property'}</h2>
-          </div>
+    <div className="page simple-page post-ad-page">
+      {/* Fixed Top Bar with Back */}
+      <header className="post-ad-fixed-topbar">
+        <div className="post-ad-fixed-inner">
           <button
             type="button"
-            className="sheet-close-btn"
-            onClick={onClose}
-            aria-label="Close modal"
+            className="header-nav-back-btn"
+            onClick={onBack}
+            aria-label="Back"
           >
-            <X size={18} />
+            <ArrowLeft size={18} />
+            <span className="header-back-text">Back</span>
           </button>
-        </div>
 
-        <form className="post-ad-form" onSubmit={(e) => void handleSubmit(e)}>
-          {errorMsg && (
-            <div className="auth-error-banner" role="alert">
-              <AlertTriangle size={15} />
-              <span>{errorMsg}</span>
+          <div className="listing-detail-top-actions">
+            <span className="listing-detail-cat-badge">
+              <ActiveCatIcon size={14} style={{ color: activeCatMeta.accentColor }} />
+              <span>
+                {activeCatMeta.shortLabel}
+                {subcategory ? ` · ${subcategory}` : ''}
+              </span>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Explore-style Hero Header */}
+      <section className="hero-copy marketplace-hero-copy post-ad-hero-copy">
+        <p className="eyebrow">
+          <span className="eyebrow-dot" /> {editingListing ? 'EDIT LISTING' : 'POST FREE AD'}
+        </p>
+        <h1>
+          {editingListing ? (
+            <>
+              Update your
+              <br />
+              <em>listing</em>.
+            </>
+          ) : (
+            <>
+              Sell <em>anything</em>
+              <br />
+              in seconds.
+            </>
+          )}
+        </h1>
+        <p className="hero-subtitle">
+          {editingListing
+            ? 'Refine your photos, pricing, specs, or pickup & delivery coverage.'
+            : 'Pick a category & subcategory, crop your photos and publish — buyers enquire directly in Messages.'}
+        </p>
+      </section>
+
+      <form
+        id="post-ad-form"
+        className="post-ad-form"
+        onSubmit={(e) => void handleSubmit(e)}
+      >
+        {errorMsg && (
+          <div className="auth-error-banner" role="alert">
+            <AlertTriangle size={15} />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Category Picker — Explore 2-row 5-column toggle bar + Subcategories */}
+        <section className="post-ad-card">
+          <div className="section-heading categories-heading" style={{ marginTop: 0 }}>
+            <div>
+              <h2>Category</h2>
+            </div>
+            <span className="text-xs text-gray-400 font-medium">
+              {activeBrowseGroupMeta.label}
+            </span>
+          </div>
+
+          <div
+            ref={catContainerRef}
+            className="categories-two-rows marketplace-cat-toggle-rows"
+            role="radiogroup"
+            aria-label="Listing categories"
+          >
+            {catRows.map((rowItems, rowIndex) => (
+              <div
+                key={rowIndex}
+                className="booking-toggle-bar marketplace-cat-toggle-row"
+              >
+                {rowItems.map((cat) => {
+                  const Icon = cat.icon;
+                  const isSelected = activeBrowseGroupKey === cat.key;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      className={`booking-toggle-btn ${isSelected ? 'active' : ''}`}
+                      onClick={() => {
+                        if (cat.key === 'electronics') {
+                          selectCategory(category === 'gaming' ? 'gaming' : 'electronics');
+                        } else if (cat.key === 'automobiles') {
+                          selectCategory(category === 'bikes' ? 'bikes' : 'automobiles');
+                        } else if (cat.key === 'furniture') {
+                          selectCategory(category === 'appliances' ? 'appliances' : 'furniture');
+                        } else if (cat.key === 'services') {
+                          selectCategory(category === 'jobs' ? 'jobs' : 'services');
+                        } else if (cat.key === 'other') {
+                          const isOtherGroup = POST_AD_OTHER_SPECIALTIES.some(
+                            (s) => s.key === category
+                          );
+                          selectCategory(isOtherGroup ? category : 'other');
+                        } else {
+                          selectCategory(cat.key);
+                        }
+                      }}
+                      title={cat.label}
+                      aria-label={cat.label}
+                    >
+                      <Icon
+                        size={isMobile ? (isSelected ? 16 : 19) : 22}
+                        className={isSelected ? 'text-[#111111]' : 'text-gray-400'}
+                      />
+                      {isSelected && (
+                        <span className="booking-toggle-label-active">
+                          <span className="hidden sm:inline">{cat.label}</span>
+                          <span className="sm:hidden">{cat.shortLabel}</span>
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+
+          {groupedSubKeys && groupedSubKeys.length > 1 && (
+            <div className="post-ad-subcat-block">
+              <span className="post-ad-label">Category Type</span>
+              <div className="post-ad-pill-row">
+                {groupedSubKeys.map((subKey) => {
+                  const meta = getCategoryMeta(subKey);
+                  const SubIcon = meta.icon;
+                  const active = category === subKey;
+                  return (
+                    <button
+                      key={subKey}
+                      type="button"
+                      className={`booking-toggle-btn post-ad-pill-btn ${active ? 'active' : ''}`}
+                      onClick={() =>
+                        selectCategory(meta.key as Exclude<MarketplaceCategoryKey, 'All'>)
+                      }
+                    >
+                      <SubIcon size={15} />
+                      <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          {/* Category Picker */}
-          <div className="post-ad-section">
-            <label className="post-ad-label">Category</label>
-            <div className="post-ad-cat-grid">
-              {SELLABLE_CATEGORIES.map((cat) => {
-                const Icon = cat.icon;
-                const active = category === cat.key;
-                return (
-                  <button
-                    key={cat.key}
-                    type="button"
-                    className={`post-ad-cat-btn ${active ? 'active' : ''}`}
-                    onClick={() => setCategory(cat.key)}
-                  >
-                    <Icon
-                      size={16}
-                      style={{ color: active ? '#111111' : cat.accentColor }}
-                    />
-                    <span>{cat.shortLabel}</span>
-                  </button>
-                );
-              })}
+          {activeBrowseGroupKey === 'other' && (
+            <div className="post-ad-subcat-block">
+              <span className="post-ad-label">Specialty Category</span>
+              <div className="post-ad-pill-row">
+                {POST_AD_OTHER_SPECIALTIES.map((subMeta) => {
+                  const SubIcon = subMeta.icon;
+                  const active = category === subMeta.key;
+                  return (
+                    <button
+                      key={subMeta.key}
+                      type="button"
+                      className={`booking-toggle-btn post-ad-pill-btn ${active ? 'active' : ''}`}
+                      onClick={() => selectCategory(subMeta.key)}
+                    >
+                      <SubIcon size={15} />
+                      <span>{subMeta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Photos Upload */}
-          <div className="post-ad-section">
-            <div className="post-ad-label-row">
-              <label className="post-ad-label">Photos ({images.length}/6)</label>
-              <span className="post-ad-hint">Clear photos attract faster enquiries</span>
+          {/* Subcategories for EVERY category */}
+          {subcategoriesForActive.length > 0 && (
+            <div className="post-ad-subcat-block">
+              <div className="post-ad-label-row">
+                <span className="post-ad-label">
+                  Subcategory ({activeCatMeta.shortLabel})
+                </span>
+                <span className="post-ad-hint">{subcategory || 'Choose one'}</span>
+              </div>
+              <div className="post-ad-pill-row">
+                {subcategoriesForActive.map((subLabel) => {
+                  const active = subcategory === subLabel;
+                  return (
+                    <button
+                      key={subLabel}
+                      type="button"
+                      className={`booking-toggle-btn post-ad-pill-btn ${active ? 'active' : ''}`}
+                      onClick={() => setSubcategory(subLabel)}
+                    >
+                      <span>{subLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="post-ad-photos-grid">
-              {images.map((url, idx) => (
-                <div key={`${idx}-${url.slice(0, 24)}`} className="post-ad-photo-tile">
-                  <img src={url} alt={`Listing photo ${idx + 1}`} />
-                  {idx === 0 && <span className="post-ad-cover-tag">Cover</span>}
-                  <button
-                    type="button"
-                    className="post-ad-photo-remove"
-                    onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                    aria-label={`Remove photo ${idx + 1}`}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
-              {images.length < 6 && (
+          )}
+        </section>
+
+        {/* Photos Upload with Crop */}
+        <section className="post-ad-card">
+          <div className="post-ad-label-row">
+            <label className="post-ad-label">Photos ({images.length}/6)</label>
+            <span className="post-ad-hint">Crop each photo before adding</span>
+          </div>
+          <div className="post-ad-photos-grid">
+            {images.map((url, idx) => (
+              <div key={`${idx}-${url.slice(0, 24)}`} className="post-ad-photo-tile">
+                <img src={url} alt={`Listing photo ${idx + 1}`} />
+                {idx === 0 && <span className="post-ad-cover-tag">Cover</span>}
                 <button
                   type="button"
-                  className="post-ad-photo-add"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingImage}
+                  className="post-ad-photo-remove"
+                  onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                  aria-label={`Remove photo ${idx + 1}`}
                 >
-                  {uploadingImage ? (
-                    <Loader2 size={20} className="animate-spin" />
-                  ) : (
-                    <Upload size={20} />
-                  )}
-                  <span>{uploadingImage ? 'Adding...' : 'Add photo'}</span>
+                  <X size={13} />
                 </button>
-              )}
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              style={{ display: 'none' }}
-              onChange={(e) => void handleFilesSelected(e)}
-            />
+              </div>
+            ))}
+            {images.length < 6 && (
+              <button
+                type="button"
+                className="post-ad-photo-add"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingImage}
+              >
+                {uploadingImage ? (
+                  <Loader2 size={20} className="animate-spin" />
+                ) : (
+                  <Upload size={20} />
+                )}
+                <span>{uploadingImage ? 'Adding...' : 'Add photo'}</span>
+              </button>
+            )}
           </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            style={{ display: 'none' }}
+            onChange={handleFilesSelected}
+          />
+        </section>
 
-          {/* Title & Price */}
+        {/* Title, Price, Condition, Specs & Description */}
+        <section className="post-ad-card">
           <div className="post-ad-two-col">
             <label className="post-ad-field">
               <span>Listing Title</span>
@@ -596,14 +1214,15 @@ export function PostAdModal({
           </div>
 
           <div className="post-ad-inline-toggle">
-            <label className="report-also-block-row" style={{ margin: 0 }}>
-              <input
-                type="checkbox"
-                checked={negotiable}
-                onChange={(e) => setNegotiable(e.target.checked)}
-              />
+            <button
+              type="button"
+              className={`booking-toggle-btn post-ad-pill-btn ${negotiable ? 'active' : ''}`}
+              onClick={() => setNegotiable((prev) => !prev)}
+              aria-pressed={negotiable}
+            >
+              <Check size={14} />
               <span>Open to reasonable offers (OBO)</span>
-            </label>
+            </button>
           </div>
 
           {/* Condition */}
@@ -614,7 +1233,9 @@ export function PostAdModal({
                 <button
                   key={cond}
                   type="button"
-                  className={`sheet-chip ${condition === cond ? 'active' : ''}`}
+                  className={`booking-toggle-btn post-ad-pill-btn ${
+                    condition === cond ? 'active' : ''
+                  }`}
                   onClick={() => setCondition(cond)}
                 >
                   <span>{cond}</span>
@@ -652,7 +1273,22 @@ export function PostAdModal({
             </div>
           </div>
 
-          {/* Location & Delivery */}
+          {/* Description */}
+          <label className="post-ad-field">
+            <span>Description</span>
+            <textarea
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={2000}
+              placeholder="Describe the condition, dimensions, history, pickup or shipping details..."
+              required
+            />
+          </label>
+        </section>
+
+        {/* Location & Delivery */}
+        <section className="post-ad-card">
           <div className="post-ad-two-col">
             <label className="post-ad-field">
               <span>Area / Location</span>
@@ -691,7 +1327,9 @@ export function PostAdModal({
                 <button
                   key={item.mode}
                   type="button"
-                  className={`sheet-chip ${coverageMode === item.mode ? 'active' : ''}`}
+                  className={`booking-toggle-btn post-ad-pill-btn ${
+                    coverageMode === item.mode ? 'active' : ''
+                  }`}
                   onClick={() => setCoverageMode(item.mode)}
                 >
                   <span>{item.label}</span>
@@ -700,38 +1338,64 @@ export function PostAdModal({
             </div>
           </div>
 
-          {/* Description */}
-          <label className="post-ad-field">
-            <span>Description</span>
-            <textarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={2000}
-              placeholder="Describe the condition, dimensions, history, pickup or shipping details..."
-              required
-            />
-          </label>
+          {coverageMode === 'radius' && (
+            <div className="post-ad-section">
+              <label className="post-ad-label">Local Radius</label>
+              <div className="post-ad-pill-row">
+                {[10, 25, 50, 100].map((km) => (
+                  <button
+                    key={km}
+                    type="button"
+                    className={`booking-toggle-btn post-ad-pill-btn ${
+                      radiusKm === km ? 'active' : ''
+                    }`}
+                    onClick={() => setRadiusKm(km)}
+                  >
+                    <span className="tabular-nums">{km} km</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </form>
 
-          <div className="post-ad-footer-actions">
-            <button type="button" className="secondary-button" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={submitting || uploadingImage}
-            >
-              {submitting ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <Check size={16} />
-              )}
-              <span>{editingListing ? 'Save Ad Changes' : 'Publish Ad'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
+      {/* Fixed Bottom Action Bar with Cancel & Publish Ad */}
+      <footer className="post-ad-fixed-footer">
+        <div className="post-ad-fixed-inner post-ad-fixed-footer-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={onBack}
+            disabled={submitting}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="post-ad-form"
+            className="primary-button"
+            disabled={submitting || uploadingImage || cropQueue.length > 0}
+          >
+            {submitting ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Check size={16} />
+            )}
+            <span>{editingListing ? 'Save Ad Changes' : 'Publish Ad'}</span>
+          </button>
+        </div>
+      </footer>
+
+      <ImageCropModal
+        file={cropQueue[0] || null}
+        queueIndex={Math.max(0, cropTotalCount - cropQueue.length)}
+        queueTotal={cropTotalCount}
+        busy={uploadingImage}
+        isMobile={isMobile}
+        onCancel={advanceCropQueue}
+        onConfirm={handleCroppedConfirm}
+      />
     </div>
   );
 }
@@ -1394,11 +2058,33 @@ export function MyAdsPage({
   onExplore: () => void;
 }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<MarketplaceCategoryKey>('All');
 
-  const visibleListings =
+  const tabListings =
     activeTab === 'active'
       ? myListings.filter((l) => l.status === 'active' || l.status === 'reserved')
       : myListings.filter((l) => l.status === 'sold');
+
+  const visibleListings = tabListings.filter((listing) => {
+    if (selectedCategory === 'All') return true;
+    if (selectedCategory === 'other') {
+      const coveredKeys = new Set<MarketplaceCategoryKey>(
+        BROWSE_PRIMARY_CATEGORY_KEYS.flatMap(
+          (k) => BROWSE_CATEGORY_GROUP_MAP[k] || [k]
+        )
+      );
+      return !coveredKeys.has(listing.category);
+    }
+    const groupedKeys = BROWSE_CATEGORY_GROUP_MAP[selectedCategory];
+    if (groupedKeys) {
+      return groupedKeys.includes(listing.category);
+    }
+    return listing.category === selectedCategory;
+  });
+
+  const selectedCategoryMeta =
+    BROWSE_MARKETPLACE_CATEGORIES.find((c) => c.key === selectedCategory) ||
+    getCategoryMeta(selectedCategory);
 
   return (
     <div className="page simple-page my-ads-page">
@@ -1423,6 +2109,25 @@ export function MyAdsPage({
         </button>
       </div>
 
+      {isAuthenticated && (
+        <div className="my-ads-category-toggle-wrap">
+          <div className="section-heading categories-heading" style={{ marginTop: 0 }}>
+            <div>
+              <h2>Filter by Category</h2>
+            </div>
+            <span className="text-xs text-gray-400 font-medium tabular-nums">
+              {selectedCategory === 'All'
+                ? `${visibleListings.length} ${visibleListings.length === 1 ? 'ad' : 'ads'}`
+                : `${selectedCategoryMeta.label} · ${visibleListings.length}`}
+            </span>
+          </div>
+          <MarketplaceCategoryBar
+            activeCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+          />
+        </div>
+      )}
+
       {!isAuthenticated ? (
         <div className="empty-action" style={{ marginTop: 20 }}>
           <div className="empty-icon">
@@ -1434,7 +2139,7 @@ export function MyAdsPage({
             Sign in / Join Zifily
           </button>
         </div>
-      ) : visibleListings.length === 0 ? (
+      ) : tabListings.length === 0 ? (
         <div className="empty-action" style={{ marginTop: 20 }}>
           <div className="empty-icon">
             {activeTab === 'active' ? <Tag size={22} /> : <PackageCheck size={22} />}
@@ -1453,6 +2158,28 @@ export function MyAdsPage({
             ) : (
               <button type="button" className="secondary-button" onClick={onExplore}>
                 Browse Marketplace <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      ) : visibleListings.length === 0 ? (
+        <div className="empty-action" style={{ marginTop: 20 }}>
+          <div className="empty-icon">
+            <Tag size={22} />
+          </div>
+          <h3>No {activeTab === 'active' ? 'active' : 'past'} ads in {selectedCategoryMeta.label}</h3>
+          <p>Switch back to All categories or post a new ad in {selectedCategoryMeta.label}.</p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setSelectedCategory('All')}
+            >
+              Show All Categories
+            </button>
+            {activeTab === 'active' && (
+              <button type="button" className="primary-button" onClick={onPostAd}>
+                <Plus size={16} /> Post Ad
               </button>
             )}
           </div>

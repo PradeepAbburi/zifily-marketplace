@@ -275,6 +275,218 @@ export const SELLABLE_CATEGORIES = MARKETPLACE_CATEGORIES.filter(
     c.key !== 'All'
 );
 
+export const BROWSE_PRIMARY_CATEGORY_KEYS: MarketplaceCategoryKey[] = [
+  'properties',
+  'electronics',
+  'automobiles',
+  'furniture',
+  'fashion',
+  'services',
+  'sports',
+  'pets',
+];
+
+export const BROWSE_CATEGORY_GROUP_MAP: Partial<
+  Record<MarketplaceCategoryKey, MarketplaceCategoryKey[]>
+> = {
+  electronics: ['electronics', 'gaming'],
+  automobiles: ['automobiles', 'bikes'],
+  furniture: ['furniture', 'appliances'],
+  services: ['jobs', 'services'],
+};
+
+const BROWSE_LABEL_OVERRIDES: Partial<
+  Record<MarketplaceCategoryKey, { label: string; shortLabel: string }>
+> = {
+  electronics: { label: 'Tech & Gaming', shortLabel: 'Tech' },
+  automobiles: { label: 'Autos & Bikes', shortLabel: 'Autos' },
+  furniture: { label: 'Home & Appliances', shortLabel: 'Home' },
+  services: { label: 'Jobs & Services', shortLabel: 'Jobs & Svcs' },
+};
+
+export const BROWSE_MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
+  'All' as const,
+  ...BROWSE_PRIMARY_CATEGORY_KEYS,
+  'other' as const,
+].map((key) => {
+  const base =
+    MARKETPLACE_CATEGORIES.find((c) => c.key === key) ||
+    MARKETPLACE_CATEGORIES[MARKETPLACE_CATEGORIES.length - 1];
+  const override = BROWSE_LABEL_OVERRIDES[key];
+  return override ? { ...base, ...override } : base;
+});
+
+export const CATEGORY_SUBCATEGORIES: Record<
+  Exclude<MarketplaceCategoryKey, 'All'>,
+  string[]
+> = {
+  properties: [
+    'Houses',
+    'Flats & Apartments',
+    'Rooms & Shared',
+    'Commercial Space',
+    'Land & Parking',
+    'Short Lets',
+  ],
+  electronics: [
+    'Smartphones',
+    'Laptops & PCs',
+    'Tablets & E-Readers',
+    'Audio & Headphones',
+    'Wearables & Smartwatches',
+    'Accessories & Parts',
+  ],
+  gaming: [
+    'PlayStation',
+    'Xbox',
+    'Nintendo Switch',
+    'Gaming PCs & GPUs',
+    'VR & Handhelds',
+    'Games & Controllers',
+  ],
+  automobiles: [
+    'Hatchbacks & Saloons',
+    'SUVs & 4x4',
+    'Vans & Commercial',
+    'Electric & Hybrid',
+    'Classic Cars',
+    'Car Parts & Tyres',
+  ],
+  bikes: [
+    'Road & Gravel Bikes',
+    'Mountain Bikes',
+    'Electric Bikes',
+    'Motorbikes & Scooters',
+    'Kids & BMX Bikes',
+    'Helmets & Gear',
+  ],
+  furniture: [
+    'Sofas & Armchairs',
+    'Beds & Mattresses',
+    'Tables & Desks',
+    'Wardrobes & Storage',
+    'Lighting & Mirrors',
+    'Rugs & Decor',
+  ],
+  appliances: [
+    'TVs & Home Cinema',
+    'Fridges & Freezers',
+    'Washing & Drying',
+    'Cookers & Microwaves',
+    'Coffee & Kitchen',
+    'Vacuums & Air Care',
+  ],
+  fashion: [
+    "Women's Clothing",
+    "Men's Clothing",
+    'Shoes & Trainers',
+    'Bags & Luggage',
+    'Watches & Jewellery',
+    'Coats & Jackets',
+  ],
+  services: [
+    'Home Repairs & Trades',
+    'Cleaning & Moving',
+    'Tech & Design',
+    'Tutoring & Coaching',
+    'Events & Photo',
+    'Auto & Mechanics',
+  ],
+  jobs: [
+    'Full-Time Roles',
+    'Part-Time & Shift',
+    'Freelance & Contract',
+    'Hospitality & Retail',
+    'Trades & Driving',
+    'Internships',
+  ],
+  sports: [
+    'Gym & Weights',
+    'Running & Cycling',
+    'Camping & Hiking',
+    'Football & Team',
+    'Racket & Golf',
+    'Water & Winter',
+  ],
+  pets: [
+    'Beds, Crates & Cages',
+    'Leads & Harnesses',
+    'Aquariums & Reptile',
+    'Pet Food & Care',
+    'Toys & Scratchers',
+    'Carriers & Strollers',
+  ],
+  kids: [
+    'Prams & Pushchairs',
+    'Cots & Nursery',
+    'Car Seats',
+    'Toys & Games',
+    'Kids Clothing',
+    'Feeding & Safety',
+  ],
+  books: [
+    'Fiction & Novels',
+    'Textbooks & Study',
+    'Comics & Manga',
+    'Vinyl & CDs',
+    'DVDs & Blu-ray',
+    'Board Games',
+  ],
+  music: [
+    'Guitars & Bass',
+    'Keyboards & Pianos',
+    'Drums & Percussion',
+    'DJ & Studio Gear',
+    'Amps & Pedals',
+    'Brass & Wind',
+  ],
+  cameras: [
+    'Mirrorless & DSLRs',
+    'Lenses & Filters',
+    'Drones & Action Cams',
+    'Tripods & Lighting',
+    'Binoculars & Optics',
+    'Film Cameras',
+  ],
+  tools: [
+    'Cordless Power Tools',
+    'Hand Tools',
+    'Saws & Woodworking',
+    'Ladders & Access',
+    'Generators & Compressors',
+    'Tool Storage',
+  ],
+  collectibles: [
+    'Trading Cards',
+    'Coins & Stamps',
+    'Antiques & Silver',
+    'Fine Art & Prints',
+    'Vintage Memorabilia',
+    'Models & Figures',
+  ],
+  garden: [
+    'Mowers & Strimmers',
+    'Patio Furniture',
+    'BBQs & Firepits',
+    'Plants & Pots',
+    'Sheds & Greenhouses',
+    'Fencing & Decking',
+  ],
+  other: [
+    'Office Supplies',
+    'Health & Beauty',
+    'Event Tickets',
+    'Crafts & Sewing',
+    'Wholesale & Job Lots',
+    'Miscellaneous',
+  ],
+};
+
+export function getSubcategoriesForCategory(key?: MarketplaceCategoryKey): string[] {
+  if (!key || key === 'All') return [];
+  return CATEGORY_SUBCATEGORIES[key] || CATEGORY_SUBCATEGORIES.other;
+}
+
 export type ListingCondition = 'New' | 'Like New' | 'Good' | 'Fair' | 'For Parts' | 'N/A';
 
 export const LISTING_CONDITIONS: ListingCondition[] = [
@@ -337,6 +549,7 @@ export type MarketplaceSortBy = 'newest' | 'price-asc' | 'price-desc';
 
 export type MarketplaceFilterState = {
   category: MarketplaceCategoryKey;
+  subcategory: string;
   condition: 'All' | ListingCondition;
   priceRange: MarketplacePriceRange;
   sortBy: MarketplaceSortBy;
@@ -344,6 +557,7 @@ export type MarketplaceFilterState = {
 
 export const INITIAL_MARKETPLACE_FILTERS: MarketplaceFilterState = {
   category: 'All',
+  subcategory: 'All',
   condition: 'All',
   priceRange: 'all',
   sortBy: 'newest',
