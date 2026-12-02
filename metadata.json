@@ -1,0 +1,8 @@
+{
+  "name": "Zifily",
+  "description": "Online marketplace to buy and sell properties, electronics, automobiles, furniture, and everything via direct message enquiries.",
+  "prompt": "Customer-only online marketplace to buy and sell anything across all categories with message-based enquiries.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,327 @@
+import {
+  Armchair,
+  BookOpen,
+  Building2,
+  Car,
+  Dumbbell,
+  Gem,
+  Layers,
+  Package,
+  Shirt,
+  Smartphone,
+  Trees,
+  Tv,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
+
+export type MarketplaceCategoryKey =
+  | 'All'
+  | 'properties'
+  | 'electronics'
+  | 'automobiles'
+  | 'furniture'
+  | 'fashion'
+  | 'appliances'
+  | 'sports'
+  | 'books'
+  | 'collectibles'
+  | 'garden'
+  | 'services'
+  | 'other';
+
+export type MarketplaceCategoryMeta = {
+  key: MarketplaceCategoryKey;
+  label: string;
+  shortLabel: string;
+  icon: LucideIcon;
+  gradient: string;
+  accentColor: string;
+  specLabels: string[];
+  tagline: string;
+};
+
+export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
+  {
+    key: 'All',
+    label: 'All',
+    shortLabel: 'All',
+    icon: Layers,
+    gradient: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+    accentColor: '#5b9bd5',
+    specLabels: ['Brand / Detail', 'Condition Note', 'Delivery'],
+    tagline: 'Browse everything listed across the marketplace',
+  },
+  {
+    key: 'properties',
+    label: 'Properties',
+    shortLabel: 'Properties',
+    icon: Building2,
+    gradient: 'linear-gradient(135deg, #1e3a5f 0%, #0f1f36 100%)',
+    accentColor: '#60a5fa',
+    specLabels: ['Bedrooms', 'Property Type', 'Tenure / Let'],
+    tagline: 'Homes, flats, studios, land & commercial spaces',
+  },
+  {
+    key: 'electronics',
+    label: 'Electronics',
+    shortLabel: 'Electronics',
+    icon: Smartphone,
+    gradient: 'linear-gradient(135deg, #1d3557 0%, #101d33 100%)',
+    accentColor: '#38bdf8',
+    specLabels: ['Brand', 'Model / Storage', 'Warranty'],
+    tagline: 'Phones, laptops, cameras, audio & consoles',
+  },
+  {
+    key: 'automobiles',
+    label: 'Automobiles',
+    shortLabel: 'Autos',
+    icon: Car,
+    gradient: 'linear-gradient(135deg, #3b1f2b 0%, #1d1018 100%)',
+    accentColor: '#f87171',
+    specLabels: ['Year', 'Mileage', 'Fuel / Gearbox'],
+    tagline: 'Cars, motorcycles, vans & vehicle parts',
+  },
+  {
+    key: 'furniture',
+    label: 'Furniture & Home',
+    shortLabel: 'Furniture',
+    icon: Armchair,
+    gradient: 'linear-gradient(135deg, #3a2d1d 0%, #1c160e 100%)',
+    accentColor: '#fbbf24',
+    specLabels: ['Material', 'Dimensions', 'Delivery / Pickup'],
+    tagline: 'Sofas, tables, lighting, rugs & decor',
+  },
+  {
+    key: 'fashion',
+    label: 'Fashion',
+    shortLabel: 'Fashion',
+    icon: Shirt,
+    gradient: 'linear-gradient(135deg, #342142 0%, #1a1023 100%)',
+    accentColor: '#c084fc',
+    specLabels: ['Size', 'Brand', 'Colour'],
+    tagline: 'Clothing, footwear, bags, watches & accessories',
+  },
+  {
+    key: 'appliances',
+    label: 'Appliances',
+    shortLabel: 'Appliances',
+    icon: Tv,
+    gradient: 'linear-gradient(135deg, #1e3a3a 0%, #0f1e1e 100%)',
+    accentColor: '#2dd4bf',
+    specLabels: ['Brand', 'Model / Spec', 'Age'],
+    tagline: 'TVs, kitchenware, washers, fridges & vacuums',
+  },
+  {
+    key: 'sports',
+    label: 'Sports & Hobbies',
+    shortLabel: 'Sports',
+    icon: Dumbbell,
+    gradient: 'linear-gradient(135deg, #1b3b2b 0%, #0d1f16 100%)',
+    accentColor: '#34d399',
+    specLabels: ['Brand', 'Size / Weight', 'Usage'],
+    tagline: 'Bicycles, gym gear, musical instruments & camping',
+  },
+  {
+    key: 'books',
+    label: 'Books & Media',
+    shortLabel: 'Books',
+    icon: BookOpen,
+    gradient: 'linear-gradient(135deg, #2d2d44 0%, #161623 100%)',
+    accentColor: '#818cf8',
+    specLabels: ['Author / Format', 'Edition', 'Language'],
+    tagline: 'Books, vinyl records, textbooks & board games',
+  },
+  {
+    key: 'collectibles',
+    label: 'Collectibles',
+    shortLabel: 'Collectibles',
+    icon: Gem,
+    gradient: 'linear-gradient(135deg, #3f2839 0%, #1f131d 100%)',
+    accentColor: '#f472b6',
+    specLabels: ['Era / Year', 'Authenticity', 'Rarity'],
+    tagline: 'Art, antiques, trading cards & vintage pieces',
+  },
+  {
+    key: 'garden',
+    label: 'Garden & DIY',
+    shortLabel: 'Garden',
+    icon: Trees,
+    gradient: 'linear-gradient(135deg, #1d3622 0%, #0e1c11 100%)',
+    accentColor: '#4ade80',
+    specLabels: ['Brand', 'Power / Type', 'Dimensions'],
+    tagline: 'Power tools, patio sets, plants & hardware',
+  },
+  {
+    key: 'services',
+    label: 'Services',
+    shortLabel: 'Services',
+    icon: Wrench,
+    gradient: 'linear-gradient(135deg, #263238 0%, #12181b 100%)',
+    accentColor: '#94a3b8',
+    specLabels: ['Availability', 'Rate / Format', 'Coverage'],
+    tagline: 'Local skills, repairs, tutoring & freelance help',
+  },
+  {
+    key: 'other',
+    label: 'Other',
+    shortLabel: 'Other',
+    icon: Package,
+    gradient: 'linear-gradient(135deg, #27272a 0%, #141416 100%)',
+    accentColor: '#a1a1aa',
+    specLabels: ['Brand / Maker', 'Specification', 'Pickup / Post'],
+    tagline: 'Everything else you want to buy or sell online',
+  },
+];
+
+export const SELLABLE_CATEGORIES = MARKETPLACE_CATEGORIES.filter(
+  (c): c is MarketplaceCategoryMeta & { key: Exclude<MarketplaceCategoryKey, 'All'> } =>
+    c.key !== 'All'
+);
+
+export type ListingCondition = 'New' | 'Like New' | 'Good' | 'Fair' | 'For Parts' | 'N/A';
+
+export const LISTING_CONDITIONS: ListingCondition[] = [
+  'New',
+  'Like New',
+  'Good',
+  'Fair',
+  'For Parts',
+  'N/A',
+];
+
+export type ListingStatus = 'active' | 'reserved' | 'sold';
+export type ListingCoverageMode = 'radius' | 'country' | 'online';
+
+export type MarketplaceListing = {
+  id: string;
+  sellerId: string;
+  sellerName: string;
+  sellerEmail?: string;
+  sellerAvatarColor?: string;
+  sellerVerified?: boolean;
+  title: string;
+  description: string;
+  category: Exclude<MarketplaceCategoryKey, 'All'>;
+  condition: ListingCondition;
+  priceGBP: number;
+  negotiable: boolean;
+  status: ListingStatus;
+  images: string[];
+  specs: { label: string; value: string }[];
+  locationLabel: string;
+  city: string;
+  lat?: number;
+  lng?: number;
+  coverageMode: ListingCoverageMode;
+  radiusKm: number;
+  enquiryCount?: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+  createdAtLabel?: string;
+};
+
+export type ListingEnquiryPayload = {
+  listingId: string;
+  listingTitle: string;
+  category: string;
+  priceGBP: number;
+  negotiable?: boolean;
+  offerPriceGBP?: number;
+  imageUrl?: string;
+  locationLabel?: string;
+  condition?: string;
+  sellerId: string;
+  sellerName: string;
+  status?: ListingStatus;
+};
+
+export type MarketplacePriceRange = 'all' | 'under-50' | '50-500' | '500-5000' | '5000-plus';
+export type MarketplaceSortBy = 'newest' | 'price-asc' | 'price-desc';
+
+export type MarketplaceFilterState = {
+  category: MarketplaceCategoryKey;
+  condition: 'All' | ListingCondition;
+  priceRange: MarketplacePriceRange;
+  sortBy: MarketplaceSortBy;
+};
+
+export const INITIAL_MARKETPLACE_FILTERS: MarketplaceFilterState = {
+  category: 'All',
+  condition: 'All',
+  priceRange: 'all',
+  sortBy: 'newest',
+};
+
+export function getCategoryMeta(key?: string): MarketplaceCategoryMeta {
+  return (
+    MARKETPLACE_CATEGORIES.find((c) => c.key === key) ||
+    MARKETPLACE_CATEGORIES[MARKETPLACE_CATEGORIES.length - 1]
+  );
+}
+
+export function formatPriceGBP(priceGBP: number): string {
+  const safe = Number.isFinite(priceGBP) && priceGBP >= 0 ? priceGBP : 0;
+  if (safe === 0) return 'Free';
+  const hasDecimals = safe % 1 !== 0;
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency: 'GBP',
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(safe);
+}
+
+export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function calcListingDistanceKm(
+  listing: MarketplaceListing,
+  refLat?: number,
+  refLng?: number
+): number | null {
+  if (
+    typeof refLat === 'number' &&
+    typeof refLng === 'number' &&
+    typeof listing.lat === 'number' &&
+    typeof listing.lng === 'number'
+  ) {
+    return haversineKm(refLat, refLng, listing.lat, listing.lng);
+  }
+  return null;
+}
+
+export function isListingAvailableAtLocation(
+  listing: MarketplaceListing,
+  activeLat?: number,
+  activeLng?: number,
+  activeRadiusKm?: number,
+  activeCity?: string
+): boolean {
+  if (listing.coverageMode === 'online' || listing.coverageMode === 'country') {
+    return true;
+  }
+  const dist = calcListingDistanceKm(listing, activeLat, activeLng);
+  if (dist !== null) {
+    const allowedRadius = Math.max(listing.radiusKm || 25, activeRadiusKm || 25, 25);
+    return dist <= allowedRadius;
+  }
+  if (activeCity && listing.city) {
+    return listing.city.trim().toLowerCase() === activeCity.trim().toLowerCase();
+  }
+  return true;
+}
+
+export function getListingLocationLabel(listing: MarketplaceListing): string {
+  if (listing.coverageMode === 'online') return 'Nationwide Delivery / Online';
+  if (listing.coverageMode === 'country') return `${listing.city || 'UK'} · Ships Nationwide`;
+  return listing.locationLabel || listing.city || 'UK';
+}

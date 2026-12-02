@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zifily — Buy & sell anything online</title>
+    <meta name="description" content="Online marketplace to buy and sell properties, electronics, automobiles, furniture, and more via direct message enquiries." />
+    <meta property="og:title" content="Zifily — Buy & sell anything online" />
+    <meta property="og:description" content="Online marketplace to buy and sell properties, electronics, automobiles, furniture, and more via direct message enquiries." />
+    <script>
+      window.addEventListener('error', function (e) {
+        if (e && e.message && (e.message.includes('send was called before connect') || e.message.includes('WebSocket') || e.message.includes('[vite]'))) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        if (e && e.reason && e.reason.message && (e.reason.message.includes('send was called before connect') || e.reason.message.includes('WebSocket') || e.reason.message.includes('[vite]'))) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

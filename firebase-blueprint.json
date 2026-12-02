@@ -1,0 +1,414 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, role, and pro category stored privately per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name or business name of the user.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "city": {
+          "type": "string",
+          "description": "User city or town.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short user or business bio.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Account avatar URL.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["customer", "provider"],
+          "description": "Account role selected during sign-up or sign-in."
+        },
+        "proCategory": {
+          "type": "string",
+          "enum": ["restaurants", "professionals", "service-traders", ""],
+          "description": "Professional sub-category chosen during pro onboarding."
+        },
+        "favoriteProviderIds": {
+          "type": "array",
+          "description": "Saved provider UIDs bookmarked by the user.",
+          "maxItems": 100,
+          "items": { "type": "string" }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user record was last updated."
+        }
+      },
+      "required": ["uid", "name", "email", "accountType", "createdAt", "updatedAt"]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "Private saved service area address owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "placeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusKm": { "type": "number" },
+        "availabilityMode": { "type": "string", "enum": ["online", "radius", "country"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "name", "placeName", "address", "city", "lat", "lng", "radiusKm", "createdAt", "updatedAt"]
+    },
+    "BlockRecord": {
+      "title": "BlockRecord",
+      "description": "Blocked account record stored under the blocker user UID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "blockerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["provider", "person"] },
+        "avatar": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "avatarColor": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "source": { "type": "string", "enum": ["chat", "profile", "admin"] },
+        "blockedAt": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "blockerUid", "name", "type", "avatar", "avatarColor", "source", "blockedAt", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification stored privately for a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "time": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "unread": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["booking", "enquiry", "message", "location", "review"] },
+        "targetView": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "targetLabel": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "title", "message", "time", "unread", "category", "createdAtMs", "createdAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public non-PII profile directory entry for real providers and members.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "accountType": { "type": "string", "enum": ["customer", "provider"] },
+        "proCategory": { "type": "string", "enum": ["restaurants", "professionals", "service-traders", ""] },
+        "category": { "type": "string", "enum": ["services", "professionals", "resturantants", ""] },
+        "role": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "availabilityMode": { "type": "string", "enum": ["online", "radius", "country"] },
+        "serviceRadiusKm": { "type": "number" },
+        "about": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "photoURL": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "avatarColor": { "type": "string", "enum": ["ocean", "coral", "lime", "blue"] },
+        "icon": { "type": "string", "enum": ["cleaning", "photo", "paint", "car", "food", "cafe", "pro", "briefcase", "other"] },
+        "price": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "priceNum": { "type": "number" },
+        "rating": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "ratingNum": { "type": "number" },
+        "reviews": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "services": { "type": "array", "maxItems": 40 },
+        "menu": { "type": "array", "maxItems": 60 },
+        "caseStudies": { "type": "array", "maxItems": 30 },
+        "availability": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "accountType", "updatedAt"]
+    },
+    "WorkPost": {
+      "title": "WorkPost",
+      "description": "Social-media style work showcase post with multiple images/videos and description.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorRole": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "authorCity": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "authorColor": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "authorCategory": { "type": "string", "enum": ["services", "professionals", "resturantants"] },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "tag": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "locationLabel": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "media": { "type": "array", "minItems": 1, "maxItems": 8 },
+        "likedBy": { "type": "array", "maxItems": 500 },
+        "likeCount": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "authorName", "authorAvatar", "authorColor", "authorCategory", "caption", "media", "likedBy", "likeCount", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Real-time 1-on-1 conversation metadata between two authenticated users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participantIds": { "type": "array", "minItems": 2, "maxItems": 2 },
+        "participants": { "type": "object" },
+        "lastMessage": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "lastSenderId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "lastTimeMs": { "type": "number" },
+        "unreadBy": { "type": "array", "maxItems": 2 },
+        "readAtBy": { "type": "object" },
+        "clearedAtBy": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantIds", "participants", "lastMessage", "lastTimeMs", "createdAt", "updatedAt"]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "Real-time message document inside a chat thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["text", "image", "file", "location", "booking", "enquiry", "system"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "imageCaption": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "fileName": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "fileSize": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "fileType": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "fileUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "location": { "type": "object" },
+        "bookingRequest": { "type": "object" },
+        "listingEnquiry": { "type": "object" },
+        "replyTo": { "type": "object" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderId", "type", "createdAtMs", "createdAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Real booking record shared between customer and provider.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "refId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "providerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "providerRole": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "providerCategory": { "type": "string", "enum": ["services", "professionals", "resturantants"] },
+        "providerLocation": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "providerColor": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "providerIcon": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "serviceTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "time": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "scheduledAt": { "type": "number" },
+        "duration": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "total": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "priceNum": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "intakeSummary": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["request", "confirmed", "rescheduled", "completed", "cancelled"] },
+        "paymentStatus": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "inclusions": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "bookedDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "problemMedia": { "type": "array", "maxItems": 6 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "refId", "customerId", "customerName", "providerId", "providerName", "serviceTitle", "date", "time", "location", "total", "priceNum", "status", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer review for a provider.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "serviceTag": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "recommend": { "type": "boolean" },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "ownerReply": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "providerId", "authorId", "authorName", "rating", "title", "body", "recommend", "date", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "Safety report submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "refCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetRole": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "targetType": { "type": "string", "enum": ["provider", "person"] },
+        "source": { "type": "string", "enum": ["chat", "profile"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "details": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Pending Review", "Under Investigation", "Resolved", "Dismissed"] },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "noteSaved": { "type": "boolean" },
+        "createdAtLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "refCode", "reporterId", "reporterName", "targetId", "targetName", "targetType", "source", "reason", "details", "status", "createdAtLabel", "createdAt", "updatedAt"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Marketplace ad listing published by any customer/seller across any category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sellerAvatar": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "sellerColor": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "category": {
+          "type": "string",
+          "enum": ["properties", "electronics", "automobiles", "furniture", "fashion", "appliances", "sports", "books", "collectibles", "garden", "services", "other"]
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["New", "Like New", "Good", "Fair", "For Parts", "N/A"]
+        },
+        "price": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "priceNum": { "type": "number" },
+        "negotiable": { "type": "boolean" },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "availabilityMode": { "type": "string", "enum": ["online", "radius", "country"] },
+        "deliveryRadiusKm": { "type": "number" },
+        "specs": { "type": "object" },
+        "images": { "type": "array", "maxItems": 6 },
+        "status": { "type": "string", "enum": ["active", "reserved", "sold"] },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sellerId", "sellerName", "sellerAvatar", "sellerColor", "title", "description", "category", "condition", "price", "priceNum", "negotiable", "location", "availabilityMode", "images", "status", "createdAtMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document containing PII, isolated by UID."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Owner-only saved UK service addresses."
+    },
+    "/users/{userId}/blocks/{targetId}": {
+      "schema": { "$ref": "#/entities/BlockRecord" },
+      "description": "Blocked account records owned by userId."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Owner-only notifications."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII profile directory for providers and members."
+    },
+    "/workPosts/{postId}": {
+      "schema": { "$ref": "#/entities/WorkPost" },
+      "description": "Social-media work posts published by real providers."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Real-time 1-on-1 chat thread metadata."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Real-time messages inside a 1-on-1 chat thread."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Real bookings connecting customerId and providerId."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Verified reviews for providers."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Marketplace ads posted by users for selling properties, electronics, automobiles, and other items."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "Safety reports submitted by authenticated users."
+    }
+  }
+}

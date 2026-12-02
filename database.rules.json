@@ -1,0 +1,93 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "userAddresses": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "userBlocks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$targetId": {
+          ".read": "auth != null && (auth.uid === $uid || auth.uid === $targetId)",
+          ".write": "auth != null && auth.uid === $uid && $uid !== $targetId"
+        }
+      }
+    },
+    "userNotifications": {
+      "$uid": {
+        ".indexOn": ["createdAtMs"],
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "publicProfiles": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "workPosts": {
+      ".indexOn": ["createdAtMs", "authorId"],
+      ".read": true,
+      "$postId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && newData.child('authorId').val() === data.child('authorId').val()))"
+      }
+    },
+    "userChats": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$chatId": {
+          ".write": "auth != null && ($uid === auth.uid || $chatId.contains(auth.uid))"
+        }
+      }
+    },
+    "chats": {
+      "$chatId": {
+        ".read": "auth != null && (data.child('participantMap').child(auth.uid).val() === true || $chatId.contains(auth.uid))",
+        ".write": "auth != null && (newData.child('participantMap').child(auth.uid).val() === true || data.child('participantMap').child(auth.uid).val() === true || $chatId.contains(auth.uid))"
+      }
+    },
+    "chatMessages": {
+      "$chatId": {
+        ".indexOn": ["createdAtMs"],
+        ".read": "auth != null && (root.child('chats').child($chatId).child('participantMap').child(auth.uid).val() === true || $chatId.contains(auth.uid))",
+        "$msgId": {
+          ".write": "auth != null && newData.child('senderId').val() === auth.uid && (root.child('chats').child($chatId).child('participantMap').child(auth.uid).val() === true || $chatId.contains(auth.uid))"
+        }
+      }
+    },
+    "bookings": {
+      ".indexOn": ["customerId", "providerId"],
+      ".read": "auth != null && ((query.orderByChild === 'customerId' || query.orderByChild === 'providerId') && query.equalTo === auth.uid)",
+      "$bookingId": {
+        ".read": "auth != null && (data.child('customerId').val() === auth.uid || data.child('providerId').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('customerId').val() === auth.uid && newData.child('providerId').val() !== auth.uid) || (data.exists() && (data.child('customerId').val() === auth.uid || data.child('providerId').val() === auth.uid)))"
+      }
+    },
+    "reviews": {
+      ".indexOn": ["authorId", "providerId"],
+      ".read": true,
+      "$reviewId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid && newData.child('providerId').val() !== auth.uid) || (data.exists() && (data.child('authorId').val() === auth.uid || data.child('providerId').val() === auth.uid)))"
+      }
+    },
+    "reports": {
+      ".indexOn": ["reporterId"],
+      ".read": "auth != null && ((auth.token.email === '22b21a4235@kietgroup.com' && auth.token.email_verified === true) || (query.orderByChild === 'reporterId' && query.equalTo === auth.uid))",
+      "$reportId": {
+        ".read": "auth != null && (data.child('reporterId').val() === auth.uid || (auth.token.email === '22b21a4235@kietgroup.com' && auth.token.email_verified === true))",
+        ".write": "auth != null && ((!data.exists() && newData.child('reporterId').val() === auth.uid) || (data.exists() && (data.child('reporterId').val() === auth.uid || (auth.token.email === '22b21a4235@kietgroup.com' && auth.token.email_verified === true))))"
+      }
+    }
+  }
+}

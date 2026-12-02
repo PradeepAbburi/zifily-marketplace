@@ -1,0 +1,622 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'google.com'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email_verified == true && (
+        request.auth.token.email == 'dineshkrishnapradeep@gmail.com' ||
+        request.auth.token.email == '22b21a4235@kietgroup.com'
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'accountType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'city', 'bio', 'photoURL', 'accountType', 'proCategory', 'favoriteProviderIds', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.accountType is string
+        && data.accountType in ['customer', 'provider']
+        && (!('proCategory' in data) || (data.proCategory is string && data.proCategory in ['restaurants', 'professionals', 'service-traders', '']))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 240))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('favoriteProviderIds' in data) || (data.favoriteProviderIds is list && data.favoriteProviderIds.size() <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedAddress(data, userId, addressId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'placeName', 'address', 'city', 'lat', 'lng', 'radiusKm', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'placeName', 'address', 'city', 'lat', 'lng', 'radiusKm', 'availabilityMode', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == addressId && isValidId(data.id)
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.placeName is string && data.placeName.size() >= 1 && data.placeName.size() <= 120
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 240
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.lat is number && data.lng is number && data.radiusKm is number && data.radiusKm >= 1 && data.radiusKm <= 500
+        && (!('availabilityMode' in data) || (data.availabilityMode is string && data.availabilityMode in ['online', 'radius', 'country']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockRecord(data, userId, targetId) {
+      return data.keys().hasAll(['id', 'blockerUid', 'name', 'type', 'avatar', 'avatarColor', 'source', 'blockedAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'blockerUid', 'name', 'role', 'type', 'avatar', 'avatarColor', 'source', 'blockedAt', 'createdAt'])
+        && data.id is string && data.id == targetId && isValidId(data.id)
+        && data.blockerUid is string && data.blockerUid == userId && data.blockerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && (!('role' in data) || (data.role is string && data.role.size() <= 120))
+        && data.type is string && data.type in ['provider', 'person']
+        && data.avatar is string && data.avatar.size() >= 1 && data.avatar.size() <= 8
+        && data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 24
+        && data.source is string && data.source in ['chat', 'profile', 'admin']
+        && data.blockedAt is string && data.blockedAt.size() >= 1 && data.blockedAt.size() <= 60
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, userId, notifId) {
+      return data.keys().hasAll(['id', 'uid', 'title', 'message', 'time', 'unread', 'category', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'title', 'message', 'time', 'unread', 'category', 'targetView', 'targetLabel', 'createdAtMs', 'createdAt'])
+        && data.id is string && data.id == notifId && isValidId(data.id)
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 60
+        && data.unread is bool
+        && data.category is string && data.category in ['booking', 'enquiry', 'message', 'location', 'review']
+        && (!('targetView' in data) || (data.targetView is string && data.targetView.size() <= 40))
+        && (!('targetLabel' in data) || (data.targetLabel is string && data.targetLabel.size() <= 40))
+        && data.createdAtMs is number
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'accountType', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'name', 'accountType', 'proCategory', 'category', 'role', 'city', 'location',
+          'lat', 'lng', 'availabilityMode', 'serviceRadiusKm', 'about', 'photoURL', 'avatarColor',
+          'icon', 'price', 'priceNum', 'rating', 'ratingNum', 'reviews',
+          'services', 'menu', 'caseStudies', 'availability', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.accountType is string && data.accountType in ['customer', 'provider']
+        && (!('proCategory' in data) || (data.proCategory is string && data.proCategory in ['restaurants', 'professionals', 'service-traders', '']))
+        && (!('category' in data) || (data.category is string && data.category in ['services', 'professionals', 'resturantants', '']))
+        && (!('role' in data) || (data.role is string && data.role.size() <= 100))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && (!('lat' in data) || data.lat is number)
+        && (!('lng' in data) || data.lng is number)
+        && (!('availabilityMode' in data) || (data.availabilityMode is string && data.availabilityMode in ['online', 'radius', 'country']))
+        && (!('serviceRadiusKm' in data) || (data.serviceRadiusKm is number && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 500))
+        && (!('about' in data) || (data.about is string && data.about.size() <= 500))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('avatarColor' in data) || (data.avatarColor is string && data.avatarColor in ['ocean', 'coral', 'lime', 'blue']))
+        && (!('icon' in data) || (data.icon is string && data.icon in ['cleaning', 'photo', 'paint', 'car', 'food', 'cafe', 'pro', 'briefcase', 'other']))
+        && (!('price' in data) || (data.price is string && data.price.size() <= 24))
+        && (!('priceNum' in data) || (data.priceNum is number && data.priceNum >= 0))
+        && (!('rating' in data) || (data.rating is string && data.rating.size() <= 10))
+        && (!('ratingNum' in data) || (data.ratingNum is number && data.ratingNum >= 0 && data.ratingNum <= 5))
+        && (!('reviews' in data) || (data.reviews is string && data.reviews.size() <= 20))
+        && (!('services' in data) || (data.services is list && data.services.size() <= 40))
+        && (!('menu' in data) || (data.menu is list && data.menu.size() <= 60))
+        && (!('caseStudies' in data) || (data.caseStudies is list && data.caseStudies.size() <= 30))
+        && (!('availability' in data) || data.availability is map)
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkPost(data, postId) {
+      return data.keys().hasAll([
+          'id', 'authorId', 'authorName', 'authorAvatar', 'authorColor', 'authorCategory',
+          'caption', 'media', 'likedBy', 'likeCount', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorId', 'authorName', 'authorRole', 'authorCity', 'authorAvatar', 'authorColor',
+          'authorCategory', 'caption', 'tag', 'locationLabel', 'media', 'likedBy', 'likeCount',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == postId && isValidId(data.id)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 100))
+        && (!('authorCity' in data) || (data.authorCity is string && data.authorCity.size() <= 80))
+        && data.authorAvatar is string && data.authorAvatar.size() >= 1 && data.authorAvatar.size() <= 8
+        && data.authorColor is string && data.authorColor.size() >= 1 && data.authorColor.size() <= 24
+        && data.authorCategory is string && data.authorCategory in ['services', 'professionals', 'resturantants']
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 1500
+        && (!('tag' in data) || (data.tag is string && data.tag.size() <= 40))
+        && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() <= 100))
+        && data.media is list && data.media.size() >= 1 && data.media.size() <= 8
+        && data.likedBy is list && data.likedBy.size() <= 500
+        && data.likeCount is number && data.likeCount >= 0
+        && data.createdAtMs is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkPostLikeUpdate(nextData, prevData) {
+      return nextData.diff(prevData).affectedKeys().hasOnly(['likedBy', 'likeCount', 'updatedAt'])
+        && nextData.likedBy is list && nextData.likedBy.size() <= 500
+        && nextData.likeCount is number && nextData.likeCount == nextData.likedBy.size()
+        && nextData.updatedAt == request.time
+        && (
+          (!(request.auth.uid in prevData.likedBy) && (request.auth.uid in nextData.likedBy) && nextData.likedBy.size() == prevData.likedBy.size() + 1) ||
+          ((request.auth.uid in prevData.likedBy) && !(request.auth.uid in nextData.likedBy) && nextData.likedBy.size() + 1 == prevData.likedBy.size())
+        );
+    }
+
+    function isValidChatThread(data, chatId) {
+      return data.keys().hasAll(['id', 'participantIds', 'participants', 'lastMessage', 'lastTimeMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'participantIds', 'participants', 'lastMessage', 'lastSenderId', 'lastTimeMs', 'unreadBy', 'readAtBy', 'clearedAtBy', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == chatId && isValidId(data.id)
+        && data.participantIds is list && data.participantIds.size() == 2
+        && data.participantIds[0] is string && data.participantIds[1] is string
+        && data.participantIds[0] != data.participantIds[1]
+        && data.participants is map
+        && data.lastMessage is string && data.lastMessage.size() <= 300
+        && (!('lastSenderId' in data) || (data.lastSenderId is string && data.lastSenderId.size() <= 128))
+        && data.lastTimeMs is number
+        && (!('unreadBy' in data) || (data.unreadBy is list && data.unreadBy.size() <= 2))
+        && (!('readAtBy' in data) || data.readAtBy is map)
+        && (!('clearedAtBy' in data) || data.clearedAtBy is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, msgId) {
+      return data.keys().hasAll(['id', 'senderId', 'type', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'senderId', 'type', 'text', 'imageUrl', 'imageCaption',
+          'fileName', 'fileSize', 'fileType', 'fileUrl', 'location', 'bookingRequest',
+          'listingEnquiry', 'replyTo', 'createdAtMs', 'createdAt'
+        ])
+        && data.id is string && data.id == msgId && isValidId(data.id)
+        && data.senderId is string && data.senderId == request.auth.uid && isValidId(data.senderId)
+        && data.type is string && data.type in ['text', 'image', 'file', 'location', 'booking', 'enquiry', 'system']
+        && (!('text' in data) || (data.text is string && data.text.size() <= 2000))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 600000))
+        && (!('imageCaption' in data) || (data.imageCaption is string && data.imageCaption.size() <= 200))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160))
+        && (!('fileSize' in data) || (data.fileSize is string && data.fileSize.size() <= 40))
+        && (!('fileType' in data) || (data.fileType is string && data.fileType.size() <= 24))
+        && (!('fileUrl' in data) || (data.fileUrl is string && data.fileUrl.size() <= 600000))
+        && (!('location' in data) || data.location is map)
+        && (!('bookingRequest' in data) || data.bookingRequest is map)
+        && (!('listingEnquiry' in data) || data.listingEnquiry is map)
+        && (!('replyTo' in data) || data.replyTo is map)
+        && data.createdAtMs is number
+        && data.createdAt is timestamp;
+    }
+
+    function isValidListing(data, listingId) {
+      return data.keys().hasAll([
+          'id', 'sellerId', 'sellerName', 'sellerAvatar', 'sellerColor',
+          'title', 'description', 'category', 'condition', 'price', 'priceNum',
+          'negotiable', 'location', 'availabilityMode', 'images', 'status',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sellerId', 'sellerName', 'sellerAvatar', 'sellerColor',
+          'title', 'description', 'category', 'condition', 'price', 'priceNum',
+          'negotiable', 'location', 'city', 'lat', 'lng', 'availabilityMode',
+          'deliveryRadiusKm', 'specs', 'images', 'status',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == listingId && isValidId(data.id)
+        && data.sellerId is string && data.sellerId == request.auth.uid && isValidId(data.sellerId)
+        && data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80
+        && data.sellerAvatar is string && data.sellerAvatar.size() >= 1 && data.sellerAvatar.size() <= 8
+        && data.sellerColor is string && data.sellerColor.size() >= 1 && data.sellerColor.size() <= 24
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.category is string && data.category in [
+          'properties', 'electronics', 'automobiles', 'furniture', 'fashion',
+          'appliances', 'sports', 'books', 'collectibles', 'garden', 'services', 'other'
+        ]
+        && data.condition is string && data.condition in ['New', 'Like New', 'Good', 'Fair', 'For Parts', 'N/A']
+        && data.price is string && data.price.size() >= 1 && data.price.size() <= 32
+        && data.priceNum is number && data.priceNum >= 0
+        && data.negotiable is bool
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 120
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('lat' in data) || data.lat is number)
+        && (!('lng' in data) || data.lng is number)
+        && data.availabilityMode is string && data.availabilityMode in ['online', 'radius', 'country']
+        && (!('deliveryRadiusKm' in data) || (data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 1 && data.deliveryRadiusKm <= 500))
+        && (!('specs' in data) || data.specs is map)
+        && data.images is list && data.images.size() <= 6
+        && (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 250000))
+        && data.status is string && data.status in ['active', 'reserved', 'sold']
+        && data.createdAtMs is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function otherParticipant(participants) {
+      return participants[0] == request.auth.uid ? participants[1] : participants[0];
+    }
+
+    function isBlockedBetween(uidA, uidB) {
+      return exists(/databases/$(database)/documents/users/$(uidA)/blocks/$(uidB))
+        || exists(/databases/$(database)/documents/users/$(uidB)/blocks/$(uidA));
+    }
+
+    function isValidBooking(data, bookingId) {
+      return data.keys().hasAll([
+          'id', 'refId', 'customerId', 'customerName', 'providerId', 'providerName',
+          'serviceTitle', 'date', 'time', 'location', 'total', 'priceNum', 'status',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'refId', 'customerId', 'customerName', 'providerId', 'providerName',
+          'providerRole', 'providerCategory', 'providerLocation', 'providerColor', 'providerIcon',
+          'serviceTitle', 'date', 'time', 'scheduledAt', 'duration', 'location', 'total',
+          'priceNum', 'notes', 'intakeSummary', 'status', 'paymentStatus', 'inclusions',
+          'bookedDate', 'problemMedia', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == bookingId && isValidId(data.id)
+        && data.refId is string && data.refId.size() >= 1 && data.refId.size() <= 32
+        && data.customerId is string && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && data.providerId is string && isValidId(data.providerId)
+        && data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 80
+        && (!('providerRole' in data) || (data.providerRole is string && data.providerRole.size() <= 100))
+        && (!('providerCategory' in data) || (data.providerCategory is string && data.providerCategory in ['services', 'professionals', 'resturantants']))
+        && (!('providerLocation' in data) || (data.providerLocation is string && data.providerLocation.size() <= 120))
+        && (!('providerColor' in data) || (data.providerColor is string && data.providerColor.size() <= 24))
+        && (!('providerIcon' in data) || (data.providerIcon is string && data.providerIcon.size() <= 24))
+        && data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 140
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 40
+        && (!('scheduledAt' in data) || data.scheduledAt is number)
+        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 40))
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 240
+        && data.total is string && data.total.size() >= 1 && data.total.size() <= 32
+        && data.priceNum is number && data.priceNum >= 0
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 600))
+        && (!('intakeSummary' in data) || (data.intakeSummary is string && data.intakeSummary.size() <= 300))
+        && data.status is string && data.status in ['request', 'confirmed', 'rescheduled', 'completed', 'cancelled']
+        && (!('paymentStatus' in data) || (data.paymentStatus is string && data.paymentStatus.size() <= 120))
+        && (!('inclusions' in data) || (data.inclusions is string && data.inclusions.size() <= 600))
+        && (!('bookedDate' in data) || (data.bookedDate is string && data.bookedDate.size() <= 40))
+        && (!('problemMedia' in data) || (data.problemMedia is list && data.problemMedia.size() <= 6))
+        && data.createdAtMs is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data, reviewId) {
+      return data.keys().hasAll(['id', 'providerId', 'authorId', 'authorName', 'rating', 'title', 'body', 'recommend', 'date', 'createdAtMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'providerId', 'authorId', 'authorName', 'rating', 'title', 'body', 'serviceTag', 'recommend', 'date', 'ownerReply', 'createdAtMs', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == reviewId && isValidId(data.id)
+        && data.providerId is string && isValidId(data.providerId)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && (!('serviceTag' in data) || (data.serviceTag is string && data.serviceTag.size() <= 80))
+        && data.recommend is bool
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
+        && (!('ownerReply' in data) || (data.ownerReply is string && data.ownerReply.size() <= 500))
+        && data.createdAtMs is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll(['id', 'refCode', 'reporterId', 'reporterName', 'targetId', 'targetName', 'targetType', 'source', 'reason', 'details', 'status', 'createdAtLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'refCode', 'reporterId', 'reporterName', 'targetId', 'targetName', 'targetRole', 'targetType', 'source', 'reason', 'details', 'status', 'adminNote', 'noteSaved', 'createdAtLabel', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == reportId && isValidId(data.id)
+        && data.refCode is string && data.refCode.size() >= 1 && data.refCode.size() <= 32
+        && data.reporterId is string && data.reporterId == request.auth.uid && isValidId(data.reporterId)
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80
+        && data.targetId is string && isValidId(data.targetId)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80
+        && (!('targetRole' in data) || (data.targetRole is string && data.targetRole.size() <= 120))
+        && data.targetType is string && data.targetType in ['provider', 'person']
+        && data.source is string && data.source in ['chat', 'profile']
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 160
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 1000
+        && data.status is string && data.status in ['Pending Review', 'Under Investigation', 'Resolved', 'Dismissed']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500))
+        && (!('noteSaved' in data) || data.noteSaved is bool)
+        && data.createdAtLabel is string && data.createdAtLabel.size() >= 1 && data.createdAtLabel.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'city', 'bio', 'photoURL', 'accountType', 'proCategory', 'favoriteProviderIds', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /addresses/{addressId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(addressId) && isOwner(userId)
+          && isValidSavedAddress(incoming(), userId, addressId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(addressId) && isOwner(userId)
+          && isValidSavedAddress(incoming(), userId, addressId)
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'placeName', 'address', 'city', 'lat', 'lng', 'radiusKm', 'availabilityMode', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(addressId) && isOwner(userId);
+      }
+
+      match /blocks/{targetId} {
+        allow get: if isValidId(userId) && isValidId(targetId) && (isOwner(userId) || (isSignedIn() && request.auth.uid == targetId));
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(targetId) && isOwner(userId)
+          && userId != targetId
+          && isValidBlockRecord(incoming(), userId, targetId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(targetId) && isOwner(userId);
+      }
+
+      match /notifications/{notifId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(notifId) && isOwner(userId)
+          && isValidNotification(incoming(), userId, notifId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(notifId) && isOwner(userId)
+          && isValidNotification(incoming(), userId, notifId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['unread']);
+        allow delete: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+      }
+    }
+
+    match /publicProfiles/{userId} {
+      allow get, list: if true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'accountType', 'proCategory', 'category', 'role', 'city', 'location',
+          'lat', 'lng', 'availabilityMode', 'serviceRadiusKm', 'about', 'photoURL', 'avatarColor',
+          'icon', 'price', 'priceNum', 'rating', 'ratingNum', 'reviews',
+          'services', 'menu', 'caseStudies', 'availability', 'createdAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /workPosts/{postId} {
+      allow get, list: if true;
+      allow create: if isValidId(postId)
+        && isSignedIn()
+        && isValidWorkPost(incoming(), postId)
+        && incoming().authorId == request.auth.uid
+        && incoming().likeCount == 0
+        && incoming().likedBy.size() == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId) && isSignedIn() && (
+        (
+          existing().authorId == request.auth.uid
+          && isValidWorkPost(incoming(), postId)
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'tag', 'locationLabel', 'media', 'updatedAt'])
+        ) ||
+        isValidWorkPostLikeUpdate(incoming(), existing())
+      );
+      allow delete: if isValidId(postId) && isSignedIn() && existing().authorId == request.auth.uid;
+    }
+
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && isSignedIn() && (
+        (resource == null && request.auth.uid in chatId.split('_')) ||
+        (resource != null && request.auth.uid in existing().participantIds)
+      );
+      allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+      allow create: if isValidId(chatId)
+        && isSignedIn()
+        && isValidChatThread(incoming(), chatId)
+        && request.auth.uid in incoming().participantIds
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(chatId)
+        && isSignedIn()
+        && request.auth.uid in existing().participantIds
+        && isValidChatThread(incoming(), chatId)
+        && incoming().id == existing().id
+        && incoming().participantIds == existing().participantIds
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'lastTimeMs', 'unreadBy', 'readAtBy', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'lastTimeMs', 'unreadBy', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['clearedAtBy', 'lastMessage', 'lastTimeMs', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['unreadBy', 'readAtBy', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['readAtBy', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['unreadBy', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && exists(/databases/$(database)/documents/chats/$(chatId))
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow list: if isValidId(chatId)
+          && isSignedIn()
+          && exists(/databases/$(database)/documents/chats/$(chatId))
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow create: if isValidId(chatId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && exists(/databases/$(database)/documents/chats/$(chatId))
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds
+          && !isBlockedBetween(request.auth.uid, otherParticipant(get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds))
+          && isValidChatMessage(incoming(), messageId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /bookings/{bookingId} {
+      allow get, list: if isSignedIn() && (
+        request.auth.uid == existing().customerId ||
+        request.auth.uid == existing().providerId
+      );
+      allow create: if isValidId(bookingId)
+        && isSignedIn()
+        && isValidBooking(incoming(), bookingId)
+        && incoming().customerId == request.auth.uid
+        && incoming().customerId != incoming().providerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookingId)
+        && isSignedIn()
+        && (request.auth.uid == existing().customerId || request.auth.uid == existing().providerId)
+        && existing().status != 'completed'
+        && existing().status != 'cancelled'
+        && isValidBooking(incoming(), bookingId)
+        && incoming().id == existing().id
+        && incoming().customerId == existing().customerId
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'date', 'time', 'scheduledAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /reviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if isValidId(reviewId)
+        && isSignedIn()
+        && isValidReview(incoming(), reviewId)
+        && incoming().authorId == request.auth.uid
+        && incoming().authorId != incoming().providerId
+        && reviewId == (incoming().providerId + '_' + request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reviewId) && isSignedIn() && (
+        (
+          existing().authorId == request.auth.uid
+          && isValidReview(incoming(), reviewId)
+          && incoming().id == existing().id
+          && incoming().authorId == existing().authorId
+          && incoming().providerId == existing().providerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+        ) || (
+          existing().providerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['ownerReply', 'updatedAt'])
+          && incoming().ownerReply is string && incoming().ownerReply.size() <= 500
+          && incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(reviewId) && isSignedIn() && existing().authorId == request.auth.uid;
+    }
+
+    match /listings/{listingId} {
+      allow get, list: if true;
+      allow create: if isValidId(listingId)
+        && isSignedIn()
+        && isValidListing(incoming(), listingId)
+        && incoming().sellerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(listingId)
+        && isSignedIn()
+        && existing().sellerId == request.auth.uid
+        && isValidListing(incoming(), listingId)
+        && incoming().id == existing().id
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'condition', 'price', 'priceNum',
+          'negotiable', 'location', 'city', 'lat', 'lng', 'availabilityMode',
+          'deliveryRadiusKm', 'specs', 'images', 'status', 'sellerName', 'updatedAt'
+        ]);
+      allow delete: if isValidId(listingId) && isSignedIn() && existing().sellerId == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow get, list: if isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId)
+        && isSignedIn()
+        && isValidReport(incoming(), reportId)
+        && incoming().reporterId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isSignedIn()
+        && (existing().reporterId == request.auth.uid || isAdmin())
+        && isValidReport(incoming(), reportId)
+        && incoming().id == existing().id
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'noteSaved', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}
