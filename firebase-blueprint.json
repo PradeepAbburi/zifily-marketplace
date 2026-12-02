@@ -336,7 +336,7 @@
         "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "category": {
           "type": "string",
-          "enum": ["properties", "electronics", "automobiles", "furniture", "fashion", "appliances", "sports", "books", "collectibles", "garden", "services", "other"]
+          "enum": ["properties", "electronics", "automobiles", "bikes", "furniture", "fashion", "appliances", "jobs", "pets", "kids", "sports", "books", "music", "cameras", "tools", "gaming", "collectibles", "garden", "services", "other"]
         },
         "condition": {
           "type": "string",
@@ -351,7 +351,7 @@
         "lng": { "type": "number" },
         "availabilityMode": { "type": "string", "enum": ["online", "radius", "country"] },
         "deliveryRadiusKm": { "type": "number" },
-        "specs": { "type": "object" },
+        "specs": { "type": "array", "maxItems": 10 },
         "images": { "type": "array", "maxItems": 6 },
         "status": { "type": "string", "enum": ["active", "reserved", "sold"] },
         "createdAtMs": { "type": "number" },

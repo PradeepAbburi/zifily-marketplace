@@ -248,8 +248,10 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
         && data.category is string && data.category in [
-          'properties', 'electronics', 'automobiles', 'furniture', 'fashion',
-          'appliances', 'sports', 'books', 'collectibles', 'garden', 'services', 'other'
+          'properties', 'electronics', 'automobiles', 'bikes', 'furniture',
+          'fashion', 'appliances', 'jobs', 'pets', 'kids', 'sports', 'books',
+          'music', 'cameras', 'tools', 'gaming', 'collectibles', 'garden',
+          'services', 'other'
         ]
         && data.condition is string && data.condition in ['New', 'Like New', 'Good', 'Fair', 'For Parts', 'N/A']
         && data.price is string && data.price.size() >= 1 && data.price.size() <= 32
@@ -261,7 +263,7 @@ service cloud.firestore {
         && (!('lng' in data) || data.lng is number)
         && data.availabilityMode is string && data.availabilityMode in ['online', 'radius', 'country']
         && (!('deliveryRadiusKm' in data) || (data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 1 && data.deliveryRadiusKm <= 500))
-        && (!('specs' in data) || data.specs is map)
+        && (!('specs' in data) || (data.specs is list && data.specs.size() <= 10))
         && data.images is list && data.images.size() <= 6
         && (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 250000))
         && data.status is string && data.status in ['active', 'reserved', 'sold']

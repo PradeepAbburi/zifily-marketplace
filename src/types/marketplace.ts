@@ -1,12 +1,20 @@
 import {
   Armchair,
+  Baby,
+  Bike,
   BookOpen,
+  Briefcase,
   Building2,
+  Camera,
   Car,
   Dumbbell,
+  Gamepad2,
   Gem,
+  Hammer,
   Layers,
+  Music,
   Package,
+  PawPrint,
   Shirt,
   Smartphone,
   Trees,
@@ -20,11 +28,19 @@ export type MarketplaceCategoryKey =
   | 'properties'
   | 'electronics'
   | 'automobiles'
+  | 'bikes'
   | 'furniture'
   | 'fashion'
   | 'appliances'
+  | 'jobs'
+  | 'pets'
+  | 'kids'
   | 'sports'
   | 'books'
+  | 'music'
+  | 'cameras'
+  | 'tools'
+  | 'gaming'
   | 'collectibles'
   | 'garden'
   | 'services'
@@ -70,7 +86,7 @@ export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
     gradient: 'linear-gradient(135deg, #1d3557 0%, #101d33 100%)',
     accentColor: '#38bdf8',
     specLabels: ['Brand', 'Model / Storage', 'Warranty'],
-    tagline: 'Phones, laptops, cameras, audio & consoles',
+    tagline: 'Phones, laptops, tablets, audio & accessories',
   },
   {
     key: 'automobiles',
@@ -80,7 +96,17 @@ export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
     gradient: 'linear-gradient(135deg, #3b1f2b 0%, #1d1018 100%)',
     accentColor: '#f87171',
     specLabels: ['Year', 'Mileage', 'Fuel / Gearbox'],
-    tagline: 'Cars, motorcycles, vans & vehicle parts',
+    tagline: 'Cars, vans, commercial vehicles & auto parts',
+  },
+  {
+    key: 'bikes',
+    label: 'Bikes & Cycling',
+    shortLabel: 'Bikes',
+    icon: Bike,
+    gradient: 'linear-gradient(135deg, #33202a 0%, #1a1016 100%)',
+    accentColor: '#fb7185',
+    specLabels: ['Brand / Model', 'Frame / CC', 'Year'],
+    tagline: 'Motorbikes, scooters, e-bikes & bicycles',
   },
   {
     key: 'furniture',
@@ -113,6 +139,36 @@ export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
     tagline: 'TVs, kitchenware, washers, fridges & vacuums',
   },
   {
+    key: 'jobs',
+    label: 'Jobs',
+    shortLabel: 'Jobs',
+    icon: Briefcase,
+    gradient: 'linear-gradient(135deg, #1e2d40 0%, #0f1722 100%)',
+    accentColor: '#60a5fa',
+    specLabels: ['Role Type', 'Pay / Salary', 'Schedule'],
+    tagline: 'Full-time, part-time, freelance & local job openings',
+  },
+  {
+    key: 'pets',
+    label: 'Pets & Accessories',
+    shortLabel: 'Pets',
+    icon: PawPrint,
+    gradient: 'linear-gradient(135deg, #3b2a1e 0%, #1e150f 100%)',
+    accentColor: '#f59e0b',
+    specLabels: ['Pet / Item Type', 'Age / Size', 'Includes'],
+    tagline: 'Pet supplies, cages, beds, carriers & accessories',
+  },
+  {
+    key: 'kids',
+    label: 'Kids & Baby',
+    shortLabel: 'Kids',
+    icon: Baby,
+    gradient: 'linear-gradient(135deg, #3d2438 0%, #1e121c 100%)',
+    accentColor: '#f472b6',
+    specLabels: ['Age Group', 'Brand', 'Safety / Condition'],
+    tagline: 'Prams, cots, toys, clothes & baby gear',
+  },
+  {
     key: 'sports',
     label: 'Sports & Hobbies',
     shortLabel: 'Sports',
@@ -120,7 +176,7 @@ export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
     gradient: 'linear-gradient(135deg, #1b3b2b 0%, #0d1f16 100%)',
     accentColor: '#34d399',
     specLabels: ['Brand', 'Size / Weight', 'Usage'],
-    tagline: 'Bicycles, gym gear, musical instruments & camping',
+    tagline: 'Gym gear, rackets, camping & outdoor equipment',
   },
   {
     key: 'books',
@@ -131,6 +187,46 @@ export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
     accentColor: '#818cf8',
     specLabels: ['Author / Format', 'Edition', 'Language'],
     tagline: 'Books, vinyl records, textbooks & board games',
+  },
+  {
+    key: 'music',
+    label: 'Music & Instruments',
+    shortLabel: 'Music',
+    icon: Music,
+    gradient: 'linear-gradient(135deg, #2f2042 0%, #171021 100%)',
+    accentColor: '#a78bfa',
+    specLabels: ['Brand / Maker', 'Instrument / Gear', 'Case Included'],
+    tagline: 'Guitars, keyboards, DJ decks, amps & studio gear',
+  },
+  {
+    key: 'cameras',
+    label: 'Cameras & Optics',
+    shortLabel: 'Cameras',
+    icon: Camera,
+    gradient: 'linear-gradient(135deg, #1f333d 0%, #0f191f 100%)',
+    accentColor: '#38bdf8',
+    specLabels: ['Brand / Mount', 'Shutter / Spec', 'Accessories'],
+    tagline: 'DSLRs, mirrorless bodies, lenses, drones & tripods',
+  },
+  {
+    key: 'tools',
+    label: 'Tools & Machinery',
+    shortLabel: 'Tools',
+    icon: Hammer,
+    gradient: 'linear-gradient(135deg, #3a2e1f 0%, #1d170f 100%)',
+    accentColor: '#fb923c',
+    specLabels: ['Brand', 'Power / Voltage', 'Batteries'],
+    tagline: 'Drills, saws, workshop gear & industrial equipment',
+  },
+  {
+    key: 'gaming',
+    label: 'Gaming & Consoles',
+    shortLabel: 'Gaming',
+    icon: Gamepad2,
+    gradient: 'linear-gradient(135deg, #232042 0%, #121021 100%)',
+    accentColor: '#818cf8',
+    specLabels: ['Platform', 'Storage / Edition', 'Controllers / Games'],
+    tagline: 'PlayStation, Xbox, Nintendo, PC rigs & games',
   },
   {
     key: 'collectibles',
@@ -150,7 +246,7 @@ export const MARKETPLACE_CATEGORIES: MarketplaceCategoryMeta[] = [
     gradient: 'linear-gradient(135deg, #1d3622 0%, #0e1c11 100%)',
     accentColor: '#4ade80',
     specLabels: ['Brand', 'Power / Type', 'Dimensions'],
-    tagline: 'Power tools, patio sets, plants & hardware',
+    tagline: 'Mowers, patio sets, plants, fencing & outdoor DIY',
   },
   {
     key: 'services',
